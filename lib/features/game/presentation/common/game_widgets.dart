@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:tokingo/core/types/ids.dart';
 import 'package:tokingo/core/ui/app_theme.dart';
+import 'package:tokingo/core/ui/reload.dart';
 import 'package:tokingo/core/ui/loading.dart';
 import 'package:tokingo/core/ui/widgets.dart';
 import 'package:tokingo/features/game/domain/entities/bingo_card.dart';
@@ -373,22 +376,61 @@ class DialogCard extends StatelessWidget {
   );
 }
 
-/// Simple centered loading / error placeholder.
-class GameLoadingView extends StatelessWidget {
+/// Simple centered loading / error placeholder. A load that takes too long
+/// (a background tab the browser paused, a lost connection) offers a reload
+/// instead of a spinner forever.
+class GameLoadingView extends StatefulWidget {
   const GameLoadingView({super.key, this.message});
 
   final String? message;
 
   @override
+  State<GameLoadingView> createState() => _GameLoadingViewState();
+}
+
+class _GameLoadingViewState extends State<GameLoadingView> {
+  Timer? _timer;
+  bool _slow = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(const Duration(seconds: 10), () {
+      if (mounted) setState(() => _slow = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: AppColors.light,
     body: Center(
-      child: message == null
-          ? const TokenLoader(label: 'Carregando a partida…')
+      child: widget.message == null
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const TokenLoader(label: 'Carregando a partida…'),
+                if (_slow) ...[
+                  const SizedBox(height: 20),
+                  AppButton(
+                    label: 'Demorando? Recarregar',
+                    kind: AppButtonKind.outline,
+                    height: 48,
+                    fontSize: 15,
+                    onPressed: reloadPage,
+                  ),
+                ],
+              ],
+            )
           : Padding(
               padding: const EdgeInsets.all(16),
               child: Text(
-                message!,
+                widget.message!,
                 textAlign: TextAlign.center,
                 style: AppText.body(18, color: AppColors.graphite),
               ),

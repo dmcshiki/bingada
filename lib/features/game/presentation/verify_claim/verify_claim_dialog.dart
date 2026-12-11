@@ -99,6 +99,7 @@ class _VerifyClaimDialogState extends State<VerifyClaimDialog> {
         name: playerName(c.players, claim.uid),
         tied: tied,
         players: c.players,
+        wait: c.tieWindowLeft(claim),
       );
       return Dialog(
         backgroundColor: Colors.transparent,
@@ -417,7 +418,12 @@ class _VerifyInfo extends StatelessWidget {
     required this.name,
     required this.tied,
     required this.players,
+    this.wait = Duration.zero,
   });
+
+  /// Time left before this BINGO may be confirmed (others on the same
+  /// number still get to call it: a tie is not a race of reflexes).
+  final Duration wait;
 
   final Game game;
   final Claim claim;
@@ -564,10 +570,12 @@ class _VerifyInfo extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: AppButton(
-                  label: 'Confirmar vencedor',
+                  label: ok && wait > Duration.zero
+                      ? 'Aguarde ${wait.inSeconds + 1}s'
+                      : 'Confirmar vencedor',
                   kind: ok ? AppButtonKind.primary : AppButtonKind.secondary,
                   height: 60,
-                  onPressed: ok
+                  onPressed: ok && wait == Duration.zero
                       ? () => Navigator.of(context).pop(VerifyConfirm(claim))
                       : null,
                 ),

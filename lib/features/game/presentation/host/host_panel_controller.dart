@@ -82,15 +82,36 @@ class HostPanelController extends GameWatchController {
 
   /// Auto-verification results keyed by claim id (local to the host).
   final Map<ClaimId, ClaimResult> results = {};
+  final Set<ClaimId> _awaitingSeen = {};
+  final Set<ClaimId> _autoRejected = {};
   final Set<ClaimId> _verifying = {};
 
   bool busy = false;
   String? actionError;
 
   /// Marks the host online in RTDB (players see 09d when this drops).
+  /// Ticks once a second while a countdown matters (tie window, players
+  /// late to answer), so the panel updates without other events.
+  Timer? _tick;
+
+  bool get _hasCountdown => claims.any(
+    (c) =>
+        c.status == ClaimStatus.awaitingChoice ||
+        (c.status == ClaimStatus.pending && tieWindowLeft(c) > Duration.zero),
+  );
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
   @override
   Future<void> start() async {
     await super.start();
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (_hasCountdown) notifyListeners();
+    });
     final g = game;
     final presence = presenceRepository;
     if (g == null || presence == null) return;
@@ -107,9 +128,71 @@ class HostPanelController extends GameWatchController {
     super.notifyListeners();
   }
 
+  /// When this panel first saw each claim (local clock).
+  final Map<ClaimId, DateTime> _seenAt = {};
+
+  /// A valid BINGO can only be confirmed this long after the first one of
+  /// its prize and ball reached the host: others who closed on the same
+  /// number get time to call, so a tie is not decided by reflexes.
+  Duration tieWindow = const Duration(seconds: 6);
+
+  /// How long a player may take to answer (keep/swap, join/skip) before the
+  /// host may answer for them: nobody can hold the room forever.
+  static const answerTimeout = Duration(seconds: 60);
+
+  /// Time left before [claim] may be confirmed (zero when it may).
+  Duration tieWindowLeft(Claim claim) {
+    DateTime? first;
+    for (final c in claims) {
+      if (c.prizeId != claim.prizeId || c.drawIndex != claim.drawIndex) {
+        continue;
+      }
+      final at = _seenAt[c.id];
+      if (at != null && (first == null || at.isBefore(first))) first = at;
+    }
+    if (first == null) return Duration.zero;
+    final left = first.add(tieWindow).difference(now());
+    return left.isNegative ? Duration.zero : left;
+  }
+
+  /// Claims whose player is past [answerTimeout] without answering.
+  List<Claim> get overdueAnswers => [
+    for (final c in claims)
+      if (c.status == ClaimStatus.awaitingChoice &&
+          !c.answered &&
+          now().difference(_seenAt[c.id] ?? now()) >= answerTimeout)
+        c,
+  ];
+
+  /// The player did not answer in time: the host answers the safe default
+  /// for them (skip the tie / keep what they had). Applied like any answer.
+  Future<bool> answerForPlayer(Claim c) => _run(() async {
+    if (c.tieOptIn) {
+      await repository.chooseClaim(game!.id, c.id, ClaimChoice.skip);
+    } else {
+      await repository.chooseClaim(
+        game!.id,
+        c.id,
+        null,
+        releasePrizeId: c.offerPrizeId ?? c.prizeId,
+      );
+    }
+  });
+
   void _verifyPending() {
     final g = game;
     if (g == null) return;
+    for (final c in claims) {
+      // Awaiting answers restart their clock when they (re)enter that state.
+      final key = c.status == ClaimStatus.awaitingChoice ? c.id : null;
+      if (key != null && !_awaitingSeen.contains(key)) {
+        _awaitingSeen.add(key);
+        _seenAt[key] = now();
+      } else if (c.status != ClaimStatus.awaitingChoice) {
+        _awaitingSeen.remove(c.id);
+        _seenAt.putIfAbsent(c.id, now);
+      }
+    }
     for (final c in claims) {
       if (c.status != ClaimStatus.pending) continue;
       if (results.containsKey(c.id) || _verifying.contains(c.id)) continue;
@@ -129,6 +212,8 @@ class HostPanelController extends GameWatchController {
     } finally {
       _verifying.remove(c.id);
       super.notifyListeners();
+      // An invalid BINGO is refused right away: it must not hold SORTEAR.
+      scheduleMicrotask(_drainAnswers);
     }
   }
 
@@ -162,6 +247,23 @@ class HostPanelController extends GameWatchController {
       return 'Aguardando o ganhador escolher quais prêmios ficam';
     }
     return null;
+  }
+
+  /// The tie that started with [seed], as it is now: anyone else whose
+  /// valid BINGO for the same prize and ball arrived later joins it.
+  List<Claim> liveTie(List<Claim> seed) {
+    if (seed.isEmpty) return const [];
+    final first = seed.first;
+    final ids = {for (final s in seed) s.id};
+    return [
+      for (final c in claims)
+        if (c.prizeId == first.prizeId &&
+            c.drawIndex == first.drawIndex &&
+            (ids.contains(c.id) ||
+                (c.status == ClaimStatus.pending &&
+                    withResult(c).verdict == ClaimVerdict.valid)))
+          withResult(c),
+    ];
   }
 
   /// 2+ valid claims for the current prize at the same drawIndex (12a).
@@ -242,6 +344,13 @@ class HostPanelController extends GameWatchController {
   Future<bool> confirmSingle(Claim claim) async {
     final r = results[claim.id];
     if (game == null || r == null) return false;
+    final wait = tieWindowLeft(claim);
+    if (wait > Duration.zero) {
+      actionError =
+          'Aguarde ${wait.inSeconds + 1}s: outros podem ter fechado no mesmo número.';
+      super.notifyListeners();
+      return false;
+    }
     return await _run(() async {
       final choosing = _choosingSameDraw(claim);
       if (choosing.isEmpty) return _award(claim, r, claim.prizeId);
@@ -352,6 +461,19 @@ class HostPanelController extends GameWatchController {
   /// Also ends the game when the last choice was applied.
   void _drainAnswers() {
     if (busy || game == null) return;
+    for (final c in claims) {
+      final r = results[c.id];
+      if (c.status != ClaimStatus.pending ||
+          r == null ||
+          r.verdict == ClaimVerdict.valid) {
+        continue;
+      }
+      // Once per claim: if the write fails it stays for the host to refuse
+      // by hand, instead of retrying in a loop.
+      if (!_autoRejected.add(c.id)) continue;
+      unawaited(_run(() => _resolve(game!, c, r, accept: false)));
+      return;
+    }
     for (final c in claims) {
       if (c.status != ClaimStatus.awaitingChoice || !c.answered) continue;
       if (!_choosing.add(c.id)) continue;
@@ -513,7 +635,11 @@ class HostPanelController extends GameWatchController {
       await _repoUpdate(g, c.copyWith(status: ClaimStatus.declined));
       released = offer;
     }
-    if (pool.isEmpty) return _releaseFree(released, releasedBy: c.uid);
+    // Those tied with them only completed this claim's prize: a different
+    // prize they released (the one they held) is not theirs to take.
+    if (pool.isEmpty || released != c.prizeId) {
+      return _releaseFree(released, releasedBy: c.uid);
+    }
     if (pool.length == 1) {
       final next = pool.single;
       await _award(
@@ -540,11 +666,8 @@ class HostPanelController extends GameWatchController {
   /// Players who already let [prize] go in this game: kept another prize
   /// over it, or released it for a new one.
   Set<UserId> _gaveUp(PrizeId prize) => {
-    for (final c in claims)
-      if ((c.status == ClaimStatus.declined &&
-              (c.offerPrizeId ?? c.prizeId) == prize) ||
-          c.releasePrizeId == prize)
-        c.uid,
+    for (final uid in {for (final c in claims) c.uid})
+      if (prizesGivenUp(uid, claims).contains(prize)) uid,
   };
 
   /// A prize nobody tied for was given up: back into play, or drawn among
@@ -654,7 +777,15 @@ class HostPanelController extends GameWatchController {
   Future<void> askTieOptIns(List<Claim> tied) async {
     await _run(() async {
       final g = await _fresh();
+      // Under "fewest prizes" someone holding more than the others cannot
+      // win the draw: asking them would only stall the game.
+      final can = tieContenders(
+        [for (final c in tied) c.uid],
+        g.winners,
+        g.settings.tieBreak,
+      ).toSet();
       for (final c in tied) {
+        if (!can.contains(c.uid)) continue;
         final now = claims.firstWhere((o) => o.id == c.id, orElse: () => c);
         if (now.tieOptIn || now.status != ClaimStatus.pending) continue;
         if (!_needsChoice(g, c.uid, c.prizeId)) continue;

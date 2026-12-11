@@ -22,7 +22,7 @@ class _TokingoAppState extends State<TokingoApp> {
 
   @override
   Widget build(BuildContext context) => MaterialApp.router(
-    title: 'Tokingo',
+    title: 'Bingada',
     debugShowCheckedModeBanner: false,
     theme: AppTheme.light(),
     routerConfig: _router,

@@ -14,6 +14,7 @@ import 'package:tokingo/features/game/presentation/host/host_panel_controller.da
 import 'game_fakes.dart';
 
 const _a = UserId('a'), _b = UserId('b'), _c = UserId('c');
+const _c1 = UserId('c1'), _d1 = UserId('d1');
 const _hor = PrizeId('p1'), _ver = PrizeId('p2'), _full = PrizeId('p3');
 const _und = PrizeId('pu');
 
@@ -97,6 +98,7 @@ Game _game(
   List<Winner> winners, {
   int draws = 23,
   OverLimitRule overLimit = OverLimitRule.raffle,
+  TieBreakRule tieBreak = TieBreakRule.draw,
 }) => runningGame(winners: winners, draws: draws).copyWith(
   prizes: const [
     Prize(id: _hor, label: 'H', pattern: PatternKind.horizontal, order: 1),
@@ -107,7 +109,7 @@ Game _game(
     Prize(id: _und, label: 'Azarão', pattern: PatternKind.underdog),
   ],
   prizePolicy: const PrizePolicy(),
-  settings: GameSettings(overLimit: overLimit),
+  settings: GameSettings(overLimit: overLimit, tieBreak: tieBreak),
 );
 
 Claim _fullClaim(UserId uid) => Claim(
@@ -123,9 +125,10 @@ Future<(HostPanelController, _StatefulRepo)> _setup(
   List<UserId> uids, {
   int draws = 23,
   OverLimitRule overLimit = OverLimitRule.raffle,
+  TieBreakRule tieBreak = TieBreakRule.draw,
 }) async {
   final repo = _StatefulRepo(
-    _game(winners, draws: draws, overLimit: overLimit),
+    _game(winners, draws: draws, overLimit: overLimit, tieBreak: tieBreak),
     uids,
   )..claims = [_fullClaim(_a)];
   final secrets = FakeSecrets();
@@ -156,6 +159,7 @@ Future<(HostPanelController, _StatefulRepo)> _setup(
   h.results[const ClaimId('full-a')] = const ClaimResult(
     verdict: ClaimVerdict.valid,
   );
+  h.tieWindow = Duration.zero;
   await h.start();
   await pumpEventQueue(times: 50);
   return (h, repo);
@@ -226,6 +230,7 @@ void main() {
   _verifierGaveUp();
   _releasedAfterLastBall();
   _lateSameBallClaim();
+  _reportFixes();
   test(
     '(a) A keeps Cartela cheia; Vertical raffled; each holds <= 1',
     () async {
@@ -450,4 +455,138 @@ void _lateSameBallClaim() {
       expect(st('full-b2'), ClaimStatus.rejected);
     },
   );
+}
+
+Claim _cl(
+  String id,
+  UserId uid,
+  PrizeId prize,
+  int ball, {
+  ClaimStatus status = ClaimStatus.pending,
+  ClaimVerdict? verdict,
+  bool tieOptIn = false,
+  PrizeId? release,
+}) => Claim(
+  id: ClaimId(id),
+  uid: uid,
+  prizeId: prize,
+  drawIndex: ball,
+  status: status,
+  verdict: verdict,
+  tieOptIn: tieOptIn,
+  releasePrizeId: release,
+  createdAt: DateTime.utc(2026),
+);
+
+/// Cases from the 2YV6 audit report (relatorio-problemas-bingada).
+void _reportFixes() {
+  test('1.3 an old tied claim does not hide a new tie on a later ball', () {
+    final tied = const BingoVerifier().tiedValidClaims([
+      _cl(
+        'old-b',
+        _b,
+        _hor,
+        15,
+        status: ClaimStatus.tied,
+        verdict: ClaimVerdict.valid,
+      ),
+      _cl('c', _c1, _hor, 30, verdict: ClaimVerdict.valid),
+      _cl('d', _d1, _hor, 30, verdict: ClaimVerdict.valid),
+    ]);
+    expect(tied.map((c) => c.uid).toSet(), {_c1, _d1});
+  });
+
+  test('1.6 BINGO calls the open prize the player did not give up', () {
+    final g = _game(const []);
+    // Marks complete both a row and a column (the whole card).
+    final all = {for (var i = 0; i < 25; i++) i};
+    expect(CallBingo.prizeFor(g, all), _hor);
+    expect(CallBingo.prizeFor(g, all, gaveUp: {_hor}), _ver);
+  });
+
+  test('1.7a skipping a tie draw is not giving the prize up', () {
+    final given = prizesGivenUp(_a, [
+      _cl('skip', _a, _ver, 10, status: ClaimStatus.declined, tieOptIn: true),
+      _cl('keep', _a, _full, 12, status: ClaimStatus.declined),
+      _cl('swap', _a, _hor, 14, status: ClaimStatus.confirmed, release: _und),
+    ]);
+    expect(given, {_full, _und});
+  });
+
+  test('2.2 an invalid BINGO is refused without the host', () async {
+    final (h, repo) = await _setup(const [], [_a, _b]);
+    final bad = _cl('bad', _b, _hor, 23);
+    repo.emitClaims([...repo.claims, bad]);
+    h.results[bad.id] = const ClaimResult(verdict: ClaimVerdict.missed);
+    h.notifyListeners();
+    await pumpEventQueue(times: 50);
+    final now = repo.claims.firstWhere((c) => c.id == bad.id);
+    expect(now.status, ClaimStatus.rejected);
+    expect(h.pendingClaims.map((c) => c.id), isNot(contains(bad.id)));
+  });
+
+  test(
+    '1.5 a valid BINGO waits the tie window before it is confirmed',
+    () async {
+      final (h, repo) = await _setup(const [], [_a, _b]);
+      h.tieWindow = const Duration(seconds: 6);
+      final late = _cl('win-b', _b, _hor, 23);
+      repo.emitClaims([...repo.claims, late]);
+      await pumpEventQueue();
+      h.results[late.id] = const ClaimResult(verdict: ClaimVerdict.valid);
+      h.notifyListeners();
+      expect(h.tieWindowLeft(late), greaterThan(Duration.zero));
+      expect(await h.confirmSingle(late), isFalse);
+      expect(repo.game.winnersOf(_hor), isEmpty);
+    },
+  );
+
+  test('1.2 a BINGO on the same ball after the tie opened joins it', () async {
+    final (h, repo) = await _setup(const [], [_a, _b, _c1]);
+    final a = _cl('ta', _a, _hor, 23), b = _cl('tb', _b, _hor, 23);
+    final c = _cl('tc', _c1, _hor, 23);
+    // Verdicts first: the panel would otherwise verify them itself.
+    for (final x in [a, b, c]) {
+      h.results[x.id] = const ClaimResult(verdict: ClaimVerdict.valid);
+    }
+    repo.emitClaims([a, b]);
+    await pumpEventQueue();
+    final seed = h.tiedFor(a);
+    repo.emitClaims([a, b, c]);
+    await pumpEventQueue();
+    expect(h.liveTie(seed).map((x) => x.uid).toSet(), {_a, _b, _c1});
+  });
+
+  test('1.4 fewest prizes: a holder who cannot win is not asked', () async {
+    final (h, repo) = await _setup(
+      [_w(_ver, _a)],
+      [_a, _b, _c1],
+      tieBreak: TieBreakRule.fewestPrizes,
+    );
+    final a = _cl('fa', _a, _hor, 23), b = _cl('fb', _b, _hor, 23);
+    final c = _cl('fc', _c1, _hor, 23);
+    repo.emitClaims([a, b, c]);
+    for (final x in [a, b, c]) {
+      h.results[x.id] = const ClaimResult(verdict: ClaimVerdict.valid);
+    }
+    await h.askTieOptIns([a, b, c]);
+    await pumpEventQueue(times: 50);
+    expect(
+      repo.claims.where((x) => x.status == ClaimStatus.awaitingChoice),
+      isEmpty,
+    );
+  });
+
+  test('2.1 the host answers for a player who never answers', () async {
+    final (h, repo) = await _setup([_w(_ver, _a)], [_a, _b]);
+    expect(await h.confirmSingle(_fullClaim(_a)), isTrue);
+    await pumpEventQueue(times: 50);
+    final waiting = repo.claims.single;
+    expect(waiting.status, ClaimStatus.awaitingChoice);
+    expect(await h.answerForPlayer(waiting), isTrue);
+    await pumpEventQueue(times: 50);
+    // Keeps what they had; the game is no longer held.
+    expect(_holdings(repo.game)[_a], [_ver]);
+    expect(repo.claims.single.status, ClaimStatus.declined);
+  });
 }

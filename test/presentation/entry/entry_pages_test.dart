@@ -72,9 +72,11 @@ void main() {
   testWidgets('player waiting hides end-of-game marker', (t) async {
     await _pump(t, const PlayerWaitingPage(code: RoomCode('K7QP')));
     expect(find.text('Sala fecha quando o jogo começar'), findsOneWidget);
-    // Azarão first (it runs during the game), then the pattern prizes.
-    expect(find.text('1 Prêmio azarão · Azarão'), findsOneWidget);
-    expect(find.text('2 Caneca · Horizontal'), findsOneWidget);
+    // Pattern prizes first; the azarão last and unnumbered, so it does not
+    // read as the first round (2YV6 report).
+    expect(find.text('• Caneca · Horizontal'), findsOneWidget);
+    expect(find.text('• Prêmio azarão · Azarão'), findsOneWidget);
+    expect(find.textContaining('1 '), findsNothing);
     expect(find.textContaining('Fim de jogo'), findsNothing);
     expect(find.textContaining('encerra o jogo'), findsNothing);
   });

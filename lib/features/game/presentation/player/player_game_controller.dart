@@ -8,6 +8,7 @@ import 'package:tokingo/features/game/domain/entities/claim.dart';
 import 'package:tokingo/features/game/domain/entities/game.dart';
 import 'package:tokingo/features/game/domain/entities/prize.dart';
 import 'package:tokingo/features/game/domain/repositories/game_repository.dart';
+import 'package:tokingo/features/game/domain/services/bingo_verifier.dart';
 import 'package:tokingo/features/game/domain/services/penalty_evaluator.dart';
 import 'package:tokingo/features/game/domain/usecases/usecases.dart';
 import 'package:tokingo/features/game/presentation/common/game_format.dart';
@@ -124,6 +125,14 @@ class PlayerGameController extends GameWatchController {
       }
       final before = _lastStatus[c.id];
       _lastStatus[c.id] = c.status;
+      // Own BINGO refused for stamps on numbers that never came out: those
+      // stamps are wrong, so they go away (they would mislead the next try).
+      if (!first &&
+          c.uid == me &&
+          before != c.status &&
+          c.status == ClaimStatus.rejected) {
+        _clearUndrawnMarks();
+      }
       // Own claims have their own overlay; old ones are not replayed.
       if (first || c.uid == me || before == c.status) continue;
       if (before == null && c.status == ClaimStatus.pending) {
@@ -261,9 +270,48 @@ class PlayerGameController extends GameWatchController {
     }
   }
 
+  /// What this player already won and whether the room limit is reached.
+  /// Always on screen: an overlay can be missed (azarão won between balls,
+  /// page reloaded), this line cannot.
+  String? get myPrizesLine {
+    final g = game;
+    final u = user;
+    if (g == null || u == null) return null;
+    final mine = [
+      for (final w in g.winners)
+        if (w.uid == u.uid) g.prizeById(w.prizeId),
+    ].nonNulls.toList();
+    if (mine.isEmpty) return null;
+    final names = [
+      for (final p in mine)
+        p.pattern == PatternKind.underdog ? '${p.label} (azarão)' : p.label,
+    ].join(', ');
+    final limit = g.prizePolicy.maxPerPlayer;
+    final full = limit != null && mine.length >= limit;
+    return full
+        ? 'Você ganhou: $names · limite da sala ($limit) atingido: se ganhar '
+              'outro, escolhe qual fica'
+        : 'Você ganhou: $names';
+  }
+
   void dismissDelivered() {
     delivered = null;
     notifyListeners();
+  }
+
+  void _clearUndrawnMarks() {
+    final g = game;
+    final u = user;
+    final c = card;
+    if (g == null || u == null || c == null) return;
+    final drawn = g.draws.toSet();
+    final keep = {
+      for (final i in marked)
+        if (i < c.cells.length && drawn.contains(c.cells[i])) i,
+    };
+    if (keep.length == marked.length) return;
+    marked = keep;
+    unawaited(_marks.save(g.id, u.uid, marked));
   }
 
   void toggle(int index) {
@@ -303,13 +351,19 @@ class PlayerGameController extends GameWatchController {
       return 'BINGO ENVIADO · AGUARDE O HOST';
     }
     // Every prize in play is one this player already gave up.
-    final gaveUp = {
-      for (final c in claims)
-        if (c.uid == u.uid && c.status == ClaimStatus.declined)
-          c.offerPrizeId ?? c.prizeId,
-      for (final c in claims)
-        if (c.uid == u.uid) ?c.releasePrizeId,
-    };
+    final gaveUp = prizesGivenUp(u.uid, claims);
+    // One BINGO per player, ball and prize: after a refused one on this
+    // ball, the next try is on the next number.
+    final next = CallBingo.prizeFor(g, marked, gaveUp: gaveUp);
+    if (claims.any(
+      (c) =>
+          c.uid == u.uid &&
+          c.drawIndex == g.draws.length &&
+          c.prizeId == next &&
+          c.status == ClaimStatus.rejected,
+    )) {
+      return 'JÁ GRITOU NESTE NÚMERO · TENTE NO PRÓXIMO';
+    }
     if (open.every((p) => gaveUp.contains(p.id))) {
       return 'VOCÊ JÁ ABRIU MÃO DESTE PRÊMIO';
     }
@@ -415,7 +469,12 @@ class PlayerGameController extends GameWatchController {
     sendError = null;
     notifyListeners();
     try {
-      _followed = await _callBingo(g, u.uid, marked);
+      _followed = await _callBingo(
+        g,
+        u.uid,
+        marked,
+        gaveUp: prizesGivenUp(u.uid, claims),
+      );
     } on GameFailure catch (e) {
       sendError = e.message.isEmpty
           ? 'Não deu para enviar o BINGO.'

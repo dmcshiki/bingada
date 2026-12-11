@@ -9,6 +9,7 @@ import 'package:tokingo/core/ui/app_theme.dart';
 import 'package:tokingo/core/ui/widgets.dart';
 import 'package:tokingo/features/auth/domain/auth_repository.dart';
 import 'package:tokingo/features/game/domain/entities/game.dart';
+import 'package:tokingo/features/game/domain/entities/prize.dart';
 import 'package:tokingo/features/help/presentation/how_to_play.dart';
 import 'package:tokingo/features/room/presentation/room_common.dart';
 import 'package:tokingo/features/room/presentation/waiting/nickname_editor.dart';
@@ -161,6 +162,18 @@ class _Header extends StatelessWidget {
               ),
             ),
             HelpButton(onPressed: () => showHowToPlaySheet(context)),
+            const SizedBox(width: 10),
+            SwitchAccountButton(
+              onPressed: () async {
+                final router = GoRouter.of(context);
+                try {
+                  await sl<AuthRepository>().signOut();
+                } on Object {
+                  // Signed out or not, the login page lets them pick again.
+                }
+                router.go(AppRoutes.login);
+              },
+            ),
           ],
         ),
       ),
@@ -261,11 +274,17 @@ class _Info extends StatelessWidget {
                     letterSpacing: .65,
                   ),
                 ),
-                // R23: no "(encerra o jogo)" and no "1º prêmio" marker.
-                // Azarão first, pattern prizes together, full card last.
-                for (final (i, p) in game.displayPrizes.indexed) ...[
+                // R23: no "(encerra o jogo)" and no "1º prêmio" marker. The
+                // azarão comes last and unnumbered: listed first it read as
+                // the first round (2YV6 report).
+                for (final p in [
+                  for (final p in game.displayPrizes)
+                    if (p.pattern != PatternKind.underdog) p,
+                  for (final p in game.displayPrizes)
+                    if (p.pattern == PatternKind.underdog) p,
+                ]) ...[
                   const SizedBox(height: 8),
-                  Text('${i + 1} ${p.label} · ${p.pattern.label}', style: line),
+                  Text('• ${p.label} · ${p.pattern.label}', style: line),
                 ],
               ],
             ),

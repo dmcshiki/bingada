@@ -150,8 +150,17 @@ final class CallBingo {
   final GameRepository _repo;
 
   /// The open prize [marked] completes (the first open one otherwise).
-  static PrizeId? prizeFor(Game game, Set<int> marked) {
-    final open = game.openPrizes;
+  static PrizeId? prizeFor(
+    Game game,
+    Set<int> marked, {
+    Set<PrizeId> gaveUp = const {},
+  }) {
+    // A prize this player gave up is never theirs to claim again: skip it so
+    // a second open prize the marks also complete is the one called.
+    final open = [
+      for (final p in game.openPrizes)
+        if (!gaveUp.contains(p.id)) p,
+    ];
     if (open.isEmpty) return null;
     // Several prizes may be open at once: claim the one the marks complete.
     final t = game.template;
@@ -168,8 +177,13 @@ final class CallBingo {
 
   /// The repository fixes the ball index and the prize from the server's
   /// game: the local snapshot may be a ball (or a prize) behind.
-  Future<ClaimId> call(Game game, UserId uid, Set<int> marked) {
-    final prize = prizeFor(game, marked);
+  Future<ClaimId> call(
+    Game game,
+    UserId uid,
+    Set<int> marked, {
+    Set<PrizeId> gaveUp = const {},
+  }) {
+    final prize = prizeFor(game, marked, gaveUp: gaveUp);
     if (game.status != GameStatus.running || prize == null) {
       throw const GameFailure(GameFailureCode.finished);
     }
@@ -183,7 +197,7 @@ final class CallBingo {
         markedCells: marked.toList()..sort(),
         createdAt: DateTime.now().toUtc(),
       ),
-      prizeFor: (fresh) => prizeFor(fresh, marked),
+      prizeFor: (fresh) => prizeFor(fresh, marked, gaveUp: gaveUp),
     );
   }
 }

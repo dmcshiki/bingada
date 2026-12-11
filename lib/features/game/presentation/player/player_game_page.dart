@@ -754,6 +754,21 @@ class _BingoWithError extends StatelessWidget {
         height: height,
         fontSize: fontSize,
       ),
+      if (controller.myPrizesLine case final line?) ...[
+        const SizedBox(height: 10),
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            line,
+            textAlign: TextAlign.center,
+            style: AppText.body(
+              14,
+              weight: FontWeight.w700,
+              color: AppColors.navy,
+            ),
+          ),
+        ),
+      ],
       const SizedBox(height: 8),
       Text(
         'Se errar, todo mundo vai saber.',

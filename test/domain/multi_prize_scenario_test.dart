@@ -112,8 +112,10 @@ void main() {
         );
         await s.settle();
         expect(s.held(w), {const PrizeId('p1'), const PrizeId('p2')});
-        // The prize given up goes to the only other one who bingoed.
-        expect(s.held(y), {const PrizeId('u1')});
+        // Y only tied on Vertical, never won the azarão: it is not handed
+        // to Y (report 1.1). The azarão is drawn again among everyone.
+        expect(s.held(y), isNot(contains(const PrizeId('u1'))));
+        expect(s.game.raffle?.prizeId, const PrizeId('u1'));
       } else {
         seen.add('y');
         expect(s.held(w), {const PrizeId('u1'), const PrizeId('p1')});
@@ -289,6 +291,7 @@ final class _Scenario {
       endGame: end,
       awardUnderdog: AwardUnderdog(repo, secrets, seq, underdog, tie),
     );
+    host.tieWindow = Duration.zero;
     await host.start();
     final s = _Scenario._(repo, g.id, host, cards);
     await s.settle();

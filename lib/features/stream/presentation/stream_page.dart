@@ -206,7 +206,7 @@ class _StreamBoard extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
       final wordmark = Text(
-        'tokingo',
+        'bingada',
         style: AppText.display(30, color: AppColors.white),
       );
       if (compact || box.maxWidth < _minWideWidth) {

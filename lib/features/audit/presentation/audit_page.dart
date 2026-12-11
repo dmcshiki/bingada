@@ -302,7 +302,7 @@ class _Seal extends StatelessWidget {
                   final json = controller.exportJson();
                   if (json == null ||
                       !downloadTextFile(
-                        'tokingo-${controller.gameId.value}.json',
+                        'bingada-${controller.gameId.value}.json',
                         json,
                       )) {
                     ScaffoldMessenger.of(context).showSnackBar(

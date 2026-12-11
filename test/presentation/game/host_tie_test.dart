@@ -157,6 +157,48 @@ void main() {
       },
     );
 
+    test(
+      '1.7b a refused BINGO on this ball explains to try the next one',
+      () async {
+        final refused = _claim(
+          'r1',
+          me.uid,
+          s: ClaimStatus.rejected,
+        ).copyWith(prizeId: const PrizeId('p1'));
+        final p = await player([refused]);
+        expect(
+          p.bingoBlockedReason,
+          'JÁ GRITOU NESTE NÚMERO · TENTE NO PRÓXIMO',
+        );
+        p.dispose();
+      },
+    );
+
+    test(
+      'UX: the player always sees what they won and the room limit',
+      () async {
+        final repo = FakeRepo(
+          runningGame(
+            winners: [
+              Winner(prizeId: const PrizeId('p1'), uid: me.uid, drawIndex: 9),
+            ],
+          ),
+        );
+        final p = PlayerGameController(
+          code: _code,
+          repository: repo,
+          auth: FakeAuth(me),
+          marks: FakeMarks(),
+          callBingo: CallBingo(repo),
+        );
+        await p.start();
+        await pumpEventQueue(times: 50);
+        expect(p.myPrizesLine, contains('Você ganhou: Caneca'));
+        expect(p.myPrizesLine, contains('limite da sala (1) atingido'));
+        p.dispose();
+      },
+    );
+
     test('older ball or someone else pending does not block', () async {
       final old = _claim('c1', me.uid).copyWith(drawIndex: 22);
       final p = await player([old, _claim('c2', _b)]);

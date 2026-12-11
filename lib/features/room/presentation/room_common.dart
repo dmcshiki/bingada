@@ -98,3 +98,39 @@ Positioned blobAt({
   bottom: bottom,
   child: BlobShape(size: size, color: color),
 );
+
+/// "Trocar conta": signs out and goes to the login page. Opening a room link
+/// while signed in with the wrong account must not trap the player there.
+class SwitchAccountButton extends StatelessWidget {
+  const SwitchAccountButton({required this.onPressed, super.key});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: 'Trocar de conta',
+    excludeSemantics: true,
+    child: Material(
+      color: AppColors.white,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onPressed,
+        child: isNarrow(context)
+            ? const SizedBox(
+                width: 44,
+                height: 44,
+                child: Icon(Icons.logout, size: 20, color: AppColors.navy),
+              )
+            : Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                child: Text('trocar conta', style: AppText.body(14)),
+              ),
+      ),
+    ),
+  );
+}

@@ -42,9 +42,9 @@ final class _AuthRefresh extends ChangeNotifier {
 
 RoomCode _code(GoRouterState s) => RoomCode.parse(s.pathParameters['code']!);
 
-/// Sets the browser tab title: "Tokingo | <where>".
+/// Sets the browser tab title: "Bingada | <where>".
 Widget _titled(String where, Widget page) =>
-    Title(title: 'Tokingo | $where', color: AppColors.navy, child: page);
+    Title(title: 'Bingada | $where', color: AppColors.navy, child: page);
 
 String _sala(GoRouterState s) => 'sala ${_code(s).value}';
 

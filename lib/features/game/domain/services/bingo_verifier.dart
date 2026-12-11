@@ -1,3 +1,4 @@
+import 'package:tokingo/core/types/ids.dart';
 import 'package:tokingo/features/game/domain/entities/bingo_card.dart';
 import 'package:tokingo/features/game/domain/entities/claim.dart';
 import 'package:tokingo/features/game/domain/entities/game.dart';
@@ -66,16 +67,11 @@ final class BingoVerifier {
     }
     // Who already let this prize go cannot claim it back: otherwise the same
     // row could be called again and again (win, give up, win…).
-    final gaveUp = history.any(
-      (c) =>
-          c.id != claim.id &&
-          c.uid == claim.uid &&
-          // Only earlier answers (the audit replays the whole history).
-          c.drawIndex < claim.drawIndex &&
-          ((c.status == ClaimStatus.declined &&
-                  (c.offerPrizeId ?? c.prizeId) == prize.id) ||
-              c.releasePrizeId == prize.id),
-    );
+    // Only earlier answers (the audit replays the whole history).
+    final gaveUp = prizesGivenUp(claim.uid, [
+      for (final c in history)
+        if (c.id != claim.id) c,
+    ], beforeDraw: claim.drawIndex).contains(prize.id);
     if (gaveUp) {
       return const ClaimResult(
         verdict: ClaimVerdict.notEligible,
@@ -156,8 +152,15 @@ final class BingoVerifier {
             (c.status == ClaimStatus.pending || c.status == ClaimStatus.tied))
           c,
     ];
-    if (valid.isEmpty) return const [];
-    final min = valid.map((c) => c.drawIndex).reduce((a, b) => a < b ? a : b);
+    // The ball of the tie comes from claims still waiting: an old `tied`
+    // claim from a prize that later went back into play must not hide a new
+    // tie on a later ball.
+    final waiting = [
+      for (final c in valid)
+        if (c.status == ClaimStatus.pending) c.drawIndex,
+    ];
+    if (waiting.isEmpty) return const [];
+    final min = waiting.reduce((a, b) => a < b ? a : b);
     final tied = [
       for (final c in valid)
         if (c.drawIndex == min) c,
@@ -165,3 +168,19 @@ final class BingoVerifier {
     return tied.length > 1 ? tied : const [];
   }
 }
+
+/// Prizes [uid] gave up in this game: an offer declined to keep another
+/// prize, or a held prize released for a new one. Skipping a tie draw is not
+/// giving up: the player may still win that prize later.
+Set<PrizeId> prizesGivenUp(
+  UserId uid,
+  Iterable<Claim> claims, {
+  int? beforeDraw,
+}) => {
+  for (final c in claims)
+    if (c.uid == uid && (beforeDraw == null || c.drawIndex < beforeDraw)) ...[
+      if (c.status == ClaimStatus.declined && !c.tieOptIn)
+        c.offerPrizeId ?? c.prizeId,
+      ?c.releasePrizeId,
+    ],
+};

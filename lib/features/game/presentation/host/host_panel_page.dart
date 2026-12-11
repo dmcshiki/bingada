@@ -458,6 +458,26 @@ class _DrawPanel extends StatelessWidget {
                                   ),
                                 ),
                               ],
+                              // A player who does not answer cannot hold the
+                              // room: after a minute the host answers for them
+                              // (keeps what they had / skips the tie).
+                              for (final o in controller.overdueAnswers) ...[
+                                const SizedBox(height: 10),
+                                AppButton(
+                                  label:
+                                      '${playerName(controller.players, o.uid)} '
+                                      'não respondeu · '
+                                      '${o.tieOptIn ? 'tirar do desempate' : 'manter o que já tinha'}',
+                                  kind: AppButtonKind.light,
+                                  height: 48,
+                                  fontSize: 14,
+                                  onPressed: controller.busy
+                                      ? null
+                                      : () => unawaited(
+                                          controller.answerForPlayer(o),
+                                        ),
+                                ),
+                              ],
                               if (controller.actionError case final err?) ...[
                                 const SizedBox(height: 10),
                                 Text(

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:tokingo/core/types/ids.dart';
 import 'package:tokingo/core/ui/app_theme.dart';
@@ -24,21 +25,37 @@ class TiebreakDialog extends StatefulWidget {
 
 class _TiebreakDialogState extends State<TiebreakDialog> {
   UserId? _winner;
+  Set<UserId> _drawnAmong = const {};
+  final Set<ClaimId> _asked = {};
 
-  @override
-  void initState() {
-    super.initState();
-    // Tied players already at the limit choose first: join or skip.
+  /// The tie as it is now: a valid BINGO on the same ball that arrived after
+  /// this screen opened joins it (report 1.2).
+  List<Claim> get _tied => widget.controller.liveTie(widget.tied);
+
+  /// Tied players already at the limit choose first: join or skip. Called
+  /// again for anyone who joins the tie later.
+  void _askNewcomers() {
+    final fresh = [
+      for (final t in _tied)
+        if (_asked.add(t.id)) t,
+    ];
+    if (fresh.isEmpty) return;
     WidgetsBinding.instance.addPostFrameCallback(
-      (_) => widget.controller.askTieOptIns(widget.tied),
+      (_) => widget.controller.askTieOptIns(fresh),
     );
   }
 
-  List<Claim> get _live => widget.controller.tieState(widget.tied).contenders;
+  List<Claim> get _live => widget.controller.tieState(_tied).contenders;
 
   Future<void> _draw() async {
-    final w = await widget.controller.drawTie(_live);
-    if (mounted) setState(() => _winner = w);
+    final live = _live;
+    final w = await widget.controller.drawTie(live);
+    if (mounted) {
+      setState(() {
+        _winner = w;
+        _drawnAmong = {for (final c in live) c.uid};
+      });
+    }
   }
 
   Future<void> _confirm() async {
@@ -55,17 +72,24 @@ class _TiebreakDialogState extends State<TiebreakDialog> {
       final c = widget.controller;
       final g = c.game;
       if (g == null) return const SizedBox.shrink();
+      _askNewcomers();
+      final tiedNow = _tied;
       final prize = g.prizeById(widget.tied.first.prizeId) ?? g.currentPrize;
       final ball = g.currentBall == null
           ? ''
           : ' (${g.template.ballText(g.currentBall!)})';
+      final st = c.tieState(tiedNow);
+      // Someone joined after the draw: it must be drawn again with them.
+      if (_winner != null &&
+          !setEquals({for (final x in st.contenders) x.uid}, _drawnAmong)) {
+        _winner = null;
+      }
       final done = _winner != null;
-      final st = c.tieState(widget.tied);
       final skipped = {for (final s in st.skipped) s.uid};
       // The host's own claim waiting for join/skip: answered right here.
       final mine = [
         for (final t in c.claims)
-          if (widget.tied.any((x) => x.id == t.id) &&
+          if (tiedNow.any((x) => x.id == t.id) &&
               t.uid == g.hostUid &&
               t.status == ClaimStatus.awaitingChoice &&
               t.tieOptIn)
@@ -74,17 +98,21 @@ class _TiebreakDialogState extends State<TiebreakDialog> {
       // One card per player (an old duplicate claim must not show twice).
       final seen = <UserId>{};
       final cards = [
-        for (final t in widget.tied)
+        for (final t in tiedNow)
           if (seen.add(t.uid)) t,
       ];
       final waitingNames = [
         for (final t in c.claims)
-          if (widget.tied.any((x) => x.id == t.id) &&
+          if (tiedNow.any((x) => x.id == t.id) &&
               t.status == ClaimStatus.awaitingChoice &&
               t.tieOptIn)
             playerName(c.players, t.uid),
       ];
-      final count = widget.tied.length;
+      final count = cards.length;
+      final overdue = [
+        for (final o in c.overdueAnswers)
+          if (tiedNow.any((x) => x.id == o.id)) o,
+      ];
       final countWord = switch (count) {
         2 => 'dois',
         3 => 'três',
@@ -209,7 +237,7 @@ class _TiebreakDialogState extends State<TiebreakDialog> {
                             onAnswer: (join) =>
                                 c.answerOwnTie(mine, join: join),
                           )
-                        else if (st.waiting)
+                        else if (st.waiting) ...[
                           Text(
                             'Aguardando ${waitingNames.join(', ')} decidir se entra no '
                             'sorteio: já está no limite de prêmios da sala.',
@@ -219,8 +247,23 @@ class _TiebreakDialogState extends State<TiebreakDialog> {
                               weight: FontWeight.w700,
                               color: AppColors.white,
                             ),
-                          )
-                        else if (!done && st.live.isEmpty)
+                          ),
+                          // Nobody can hold the room: after a minute without
+                          // an answer the host skips the tie for them.
+                          for (final o in overdue) ...[
+                            const SizedBox(height: 16),
+                            AppButton(
+                              label:
+                                  '${playerName(c.players, o.uid)} não respondeu · tirar do sorteio',
+                              kind: AppButtonKind.light,
+                              height: 56,
+                              fontSize: 15,
+                              onPressed: c.busy
+                                  ? null
+                                  : () => c.answerForPlayer(o),
+                            ),
+                          ],
+                        ] else if (!done && st.live.isEmpty)
                           AppButton(
                             label: 'Todos pularam · seguir a regra da sala',
                             kind: AppButtonKind.light,
@@ -231,7 +274,7 @@ class _TiebreakDialogState extends State<TiebreakDialog> {
                                 : () async {
                                     final nav = Navigator.of(context);
                                     final ok = await c.releaseSkippedTie(
-                                      widget.tied.first.prizeId,
+                                      tiedNow.first.prizeId,
                                     );
                                     if (ok) nav.pop();
                                   },
@@ -274,6 +317,19 @@ class _TiebreakDialogState extends State<TiebreakDialog> {
                           ),
                       ],
                     ),
+                  ),
+                ),
+              ),
+              // Leaving is always possible: nothing is decided until the
+              // host confirms, and the tie opens again from its BINGO.
+              Positioned(
+                top: 12,
+                right: 12,
+                child: SafeArea(
+                  child: IconButton(
+                    tooltip: 'Fechar (o desempate continua pendente)',
+                    icon: const Icon(Icons.close, color: AppColors.white),
+                    onPressed: () => Navigator.of(context).pop(),
                   ),
                 ),
               ),

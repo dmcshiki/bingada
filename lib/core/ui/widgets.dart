@@ -331,9 +331,9 @@ class Wordmark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'Tokingo',
+    label: 'Bingada',
     child: ExcludeSemantics(
-      child: Text('tokingo', style: AppText.display(size, color: color)),
+      child: Text('bingada', style: AppText.display(size, color: color)),
     ),
   );
 }
