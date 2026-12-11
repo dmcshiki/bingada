@@ -365,7 +365,7 @@ class HostPanelController extends GameWatchController {
     if (g.status == GameStatus.running &&
         g.draws.isNotEmpty &&
         _winnable(g).isEmpty &&
-        g.raffle == null &&
+        (g.raffle == null || g.raffle!.winner != null) &&
         !claims.any(
           (c) =>
               c.status == ClaimStatus.awaitingChoice ||
@@ -412,6 +412,24 @@ class HostPanelController extends GameWatchController {
     bool raffled = false,
   }) async {
     final g = await _fresh();
+    // One winner per prize. A BINGO that reaches the host after the prize
+    // was already confirmed must not become a second winner: same ball, it
+    // waits in line (tied) in case the winner gives it up; later, it lost.
+    if (g.winnersOf(prize).isNotEmpty) {
+      final sameBall = g
+          .winnersOf(prize)
+          .any((w) => w.drawIndex == c.drawIndex);
+      await _repoUpdate(
+        g,
+        sameBall
+            ? _asValid(c, r, prize, ClaimStatus.tied)
+            : c.copyWith(
+                status: ClaimStatus.rejected,
+                verdict: ClaimVerdict.missed,
+              ),
+      );
+      return _endIfDone();
+    }
     if (_needsChoice(g, c.uid, prize)) {
       await _repoUpdate(g, _asValid(c, r, prize, ClaimStatus.awaitingChoice));
       return;
@@ -537,7 +555,10 @@ class HostPanelController extends GameWatchController {
     final prize = g.prizeById(prizeId);
     if (prize == null) return _endIfDone();
     final underdog = prize.pattern == PatternKind.underdog;
-    if (g.settings.overLimit == OverLimitRule.raffle || underdog) {
+    // With every ball already drawn nobody can win it in play anymore: it
+    // is drawn instead, or the game would never end.
+    final exhausted = g.draws.length >= g.template.pool.length;
+    if (g.settings.overLimit == OverLimitRule.raffle || underdog || exhausted) {
       // Everyone joins, prize holders too (a winner may swap for it), except
       // whoever already gave this prize up: that set only grows, so a chain
       // of swaps always ends.

@@ -13,7 +13,7 @@ let env;
 const game = (over = {}) => ({
   roomCode: 'K7QP', hostUid: 'host', eventName: 'x', status: 'lobby',
   access: { mode: 'domain', domains: ['acme.dev'], emails: [], hostDomain: null },
-  template: { rows: 5, cols: 5 }, prizes: [{ id: 'p1' }], endOfGamePrizes: [],
+  template: { rows: 5, cols: 5, free: {} }, prizes: [{ id: 'p1' }], endOfGamePrizes: [],
   prizePolicy: {}, settings: { claimPenalty: { type: 'none' } }, salt: 's',
   drawCommit: 'c', drawSeed: null, playerCount: 0, maxPlayers: 60,
   currentPrizeIndex: 0, draws: [], winners: [], ...over,
@@ -106,4 +106,36 @@ test('host offers a raffle win only to the raffle winner', async () => {
   // Pre-answered offers are refused.
   await assertFails(setDoc(doc(host, 'games/g1/claims/raffle_a_2_p1x'),
     { ...offer('a'), releasePrizeId: 'p2' }));
+});
+test('claim prize must be one of the room prizes; markedCells capped', async () => {
+  await seed(game({ status: 'running', draws: ['0:1'], prizeIds: ['p1', 'p2'] }));
+  await env.withSecurityRulesDisabled((c) =>
+    setDoc(doc(c.firestore(), 'games/g1/cards/a'), { items: [] }));
+  const a = user('a', 'a@acme.dev');
+  const base = { uid: 'a', status: 'pending', verdict: null, drawIndex: 1 };
+  await assertFails(setDoc(doc(a, 'games/g1/claims/a_1_junk'), { ...base, prizeId: 'junk' }));
+  await assertFails(setDoc(doc(a, 'games/g1/claims/a_1_p2'),
+    { ...base, prizeId: 'p2', markedCells: Array(26).fill(0) }));
+  await assertSucceeds(setDoc(doc(a, 'games/g1/claims/a_1_p2'),
+    { ...base, prizeId: 'p2', markedCells: Array(25).fill(0) }));
+});
+test('answer may only release a prize of the room', async () => {
+  await seed(game({ status: 'running', draws: ['0:1'], prizeIds: ['p1', 'p2'] }));
+  const db = (c) => c.firestore();
+  await env.withSecurityRulesDisabled((c) => setDoc(doc(db(c), 'games/g1/claims/a_1_p2'), {
+    uid: 'a', prizeId: 'p2', drawIndex: 1, status: 'awaitingChoice', verdict: 'valid',
+    choice: null, releasePrizeId: null,
+  }));
+  const a = user('a', 'a@acme.dev');
+  await assertFails(updateDoc(doc(a, 'games/g1/claims/a_1_p2'), { releasePrizeId: 'zz' }));
+  await assertSucceeds(updateDoc(doc(a, 'games/g1/claims/a_1_p2'), { releasePrizeId: 'p1' }));
+});
+test('free-cell image must be embedded', async () => {
+  const host = user('host', 'h@acme.dev');
+  const withImg = (imageUrl) => game({ template: { rows: 5, cols: 5, free: { imageUrl } } });
+  await assertFails(setDoc(doc(host, 'games/g2'), withImg('https://evil.example/x.png')));
+  await assertFails(setDoc(doc(host, 'games/g3'), withImg('data:image/svg+xml;base64,AAAA')));
+  await assertFails(setDoc(doc(host, 'games/g4'), withImg('data:image/png;base64,' + 'A'.repeat(150001))));
+  await assertSucceeds(setDoc(doc(host, 'games/g5'), withImg('data:image/png;base64,iVBORw0KGgo=')));
+  await assertSucceeds(setDoc(doc(host, 'games/g6'), withImg(null)));
 });

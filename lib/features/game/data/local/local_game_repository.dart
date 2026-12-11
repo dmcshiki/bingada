@@ -461,5 +461,5 @@ final class DemoPresenceRepository implements PresenceRepository {
   Future<void> announceHost(GameId id) async {}
 
   @override
-  Stream<bool> watchHostOnline(GameId id) => Stream.value(true);
+  Stream<bool> watchHostOnline(GameId id, UserId hostUid) => Stream.value(true);
 }

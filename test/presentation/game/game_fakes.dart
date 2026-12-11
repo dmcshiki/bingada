@@ -235,7 +235,8 @@ class FakePresence implements PresenceRepository {
   Future<void> announceHost(GameId id) async {}
 
   @override
-  Stream<bool> watchHostOnline(GameId id) => Stream.value(online);
+  Stream<bool> watchHostOnline(GameId id, UserId hostUid) =>
+      Stream.value(online);
 }
 
 FakeRepo registerGameFakes({

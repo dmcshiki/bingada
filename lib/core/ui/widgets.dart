@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:tokingo/core/ui/embedded_image.dart';
 import 'package:tokingo/core/ui/app_theme.dart';
 import 'package:tokingo/core/ui/loading.dart';
 
@@ -513,13 +514,24 @@ class _CellView extends StatelessWidget {
                   Positioned.fill(
                     child: Padding(
                       padding: const EdgeInsets.all(6),
-                      child: Image.network(
-                        url,
-                        fit: BoxFit.contain,
-                        // Hosts without CORS still render as an <img>.
-                        webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
-                        errorBuilder: (_, _, _) => Center(child: text),
-                      ),
+                      // Rooms store the image inside the game (data URI);
+                      // old rooms may still hold a link to another site.
+                      child: switch (dataImageBytes(url)) {
+                        final bytes? => Image.memory(
+                          bytes,
+                          fit: BoxFit.contain,
+                          gaplessPlayback: true,
+                          errorBuilder: (_, _, _) => Center(child: text),
+                        ),
+                        null => Image.network(
+                          url,
+                          fit: BoxFit.contain,
+                          // Hosts without CORS still render as an <img>.
+                          webHtmlElementStrategy:
+                              WebHtmlElementStrategy.fallback,
+                          errorBuilder: (_, _, _) => Center(child: text),
+                        ),
+                      },
                     ),
                   )
                 else

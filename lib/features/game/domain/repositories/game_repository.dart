@@ -133,5 +133,5 @@ abstract interface class MarksStore {
 abstract interface class PresenceRepository {
   Future<void> announceHost(GameId id);
 
-  Stream<bool> watchHostOnline(GameId id);
+  Stream<bool> watchHostOnline(GameId id, UserId hostUid);
 }

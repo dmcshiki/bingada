@@ -3,9 +3,12 @@
     "presence": {
       "$gameId": {
         ".read": true,
-        "host": {
-          ".write": "auth != null && (!data.exists() || data.child('uid').val() === auth.uid) && newData.child('uid').val() === auth.uid",
-          ".validate": "newData.hasChildren(['online', 'lastSeen']) && newData.child('online').isBoolean()"
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.hasChildren(['online', 'lastSeen']) && newData.child('online').isBoolean() && newData.child('lastSeen').isNumber()",
+          "online": { ".validate": true },
+          "lastSeen": { ".validate": true },
+          "$extra": { ".validate": false }
         }
       }
     },

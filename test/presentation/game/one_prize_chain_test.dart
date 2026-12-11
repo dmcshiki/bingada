@@ -93,7 +93,11 @@ class _StatefulRepo extends FakeRepo {
   }
 }
 
-Game _game(List<Winner> winners) => runningGame(winners: winners).copyWith(
+Game _game(
+  List<Winner> winners, {
+  int draws = 23,
+  OverLimitRule overLimit = OverLimitRule.raffle,
+}) => runningGame(winners: winners, draws: draws).copyWith(
   prizes: const [
     Prize(id: _hor, label: 'H', pattern: PatternKind.horizontal, order: 1),
     Prize(id: _ver, label: 'V', pattern: PatternKind.vertical, order: 2),
@@ -103,7 +107,7 @@ Game _game(List<Winner> winners) => runningGame(winners: winners).copyWith(
     Prize(id: _und, label: 'Azarão', pattern: PatternKind.underdog),
   ],
   prizePolicy: const PrizePolicy(),
-  settings: const GameSettings(overLimit: OverLimitRule.raffle),
+  settings: GameSettings(overLimit: overLimit),
 );
 
 Claim _fullClaim(UserId uid) => Claim(
@@ -116,9 +120,14 @@ Claim _fullClaim(UserId uid) => Claim(
 
 Future<(HostPanelController, _StatefulRepo)> _setup(
   List<Winner> winners,
-  List<UserId> uids,
-) async {
-  final repo = _StatefulRepo(_game(winners), uids)..claims = [_fullClaim(_a)];
+  List<UserId> uids, {
+  int draws = 23,
+  OverLimitRule overLimit = OverLimitRule.raffle,
+}) async {
+  final repo = _StatefulRepo(
+    _game(winners, draws: draws, overLimit: overLimit),
+    uids,
+  )..claims = [_fullClaim(_a)];
   final secrets = FakeSecrets();
   const seq = DrawSequence();
   final end = EndGame(
@@ -215,6 +224,8 @@ void main() {
   _forgedRelease();
   _holderWinsRaffle();
   _verifierGaveUp();
+  _releasedAfterLastBall();
+  _lateSameBallClaim();
   test(
     '(a) A keeps Cartela cheia; Vertical raffled; each holds <= 1',
     () async {
@@ -373,6 +384,70 @@ void _holderWinsRaffle() {
       // Both gave H up: nobody can win it, so the game ends by itself.
       expect(g.winnersOf(_hor), isEmpty);
       expect(repo.finishCalls, 1, reason: '$log');
+    },
+  );
+}
+
+void _releasedAfterLastBall() {
+  test(
+    '(h) back-to-game prize released after the last ball is raffled',
+    () async {
+      // ASHL: all 75 balls out, A wins Cheia holding Vertical and keeps Cheia.
+      final (h, repo) = await _setup(
+        [_w(_ver, _a), _w(_hor, _b)],
+        [_a, _b, _c],
+        draws: 75,
+        overLimit: OverLimitRule.backToGame,
+      );
+      await h.confirmSingle(_fullClaim(_a));
+      final log = await _drive(h, repo, (c, g) {
+        if (c.uid == _a) return _ver;
+        return c.offerPrizeId ?? c.prizeId; // B keeps H
+      });
+      final g = repo.game;
+      _expectInvariant(g);
+      expect(log.any((l) => l.startsWith('raffle p2')), isTrue, reason: '$log');
+      expect(g.winnersOf(_ver).single.uid, _c, reason: '$log');
+      expect(repo.finishCalls, 1, reason: 'game stuck: $log');
+    },
+  );
+}
+
+void _lateSameBallClaim() {
+  test(
+    '(i) a second BINGO confirmed for a won prize is not a 2nd winner',
+    () async {
+      // ASHL: Luiz and Luan bingo on ball 75; the host confirms one, then the
+      // other arrives and is confirmed too.
+      final (h, repo) = await _setup(const [], [_a, _b]);
+      expect(await h.confirmSingle(_fullClaim(_a)), isTrue);
+      await pumpEventQueue(times: 50);
+      final late = Claim(
+        id: const ClaimId('full-b'),
+        uid: _b,
+        prizeId: _full,
+        drawIndex: 23,
+        createdAt: DateTime.utc(2026),
+      );
+      final later = Claim(
+        id: const ClaimId('full-b2'),
+        uid: _b,
+        prizeId: _full,
+        drawIndex: 24,
+        createdAt: DateTime.utc(2026),
+      );
+      repo.emitClaims([...repo.claims, late, later]);
+      h.results[late.id] = const ClaimResult(verdict: ClaimVerdict.valid);
+      h.results[later.id] = const ClaimResult(verdict: ClaimVerdict.valid);
+      await pumpEventQueue(times: 50);
+      await h.confirmSingle(late);
+      await h.confirmSingle(later);
+      await pumpEventQueue(times: 50);
+      expect(repo.game.winnersOf(_full).map((w) => w.uid), [_a]);
+      ClaimStatus st(String id) =>
+          repo.claims.firstWhere((c) => c.id == ClaimId(id)).status;
+      expect(st('full-b'), ClaimStatus.tied);
+      expect(st('full-b2'), ClaimStatus.rejected);
     },
   );
 }

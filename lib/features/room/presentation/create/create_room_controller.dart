@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:tokingo/core/ui/embedded_image.dart';
+import 'package:tokingo/core/ui/image_source.dart';
 import 'package:tokingo/core/di/injection.dart';
 import 'package:tokingo/core/types/ids.dart';
 import 'package:tokingo/features/auth/domain/auth_repository.dart';
@@ -108,6 +110,10 @@ class CreateRoomController extends ChangeNotifier {
   bool freeEnabled = true;
   bool freeUseImage = false;
   String freeImageUrl = '';
+
+  /// Copying the free-cell image into the room (see [embedFreeImage]).
+  bool imageBusy = false;
+  String? imageError;
   final columns = <ColumnDraft>[];
   int previewSeed = math.Random().nextInt(1 << 31);
 
@@ -323,8 +329,8 @@ class CreateRoomController extends ChangeNotifier {
       colors: [for (final c in cols) c.color],
       free: FreeCell(
         enabled: freeEnabled && freeAvailable,
-        imageUrl: freeUseImage && freeImageUrl.trim().isNotEmpty
-            ? freeImageUrl.trim()
+        imageUrl: freeUseImage && isDataImage(freeImageUrl)
+            ? freeImageUrl
             : null,
       ),
       columns: sources,
@@ -332,8 +338,52 @@ class CreateRoomController extends ChangeNotifier {
   }
 
   String? get cardError {
+    if (freeEnabled &&
+        freeAvailable &&
+        freeUseImage &&
+        !isDataImage(freeImageUrl)) {
+      return 'Envie a imagem do centro livre (do computador ou copiando do link) antes de seguir.';
+    }
     if (template != null) return null;
     return 'Cada coluna precisa de pelo menos $size itens (o centro livre conta como um).';
+  }
+
+  /// Free-cell image from the computer: shrunk and kept inside the room.
+  Future<void> uploadFreeImage() => _embed(pickImageBytes, cancelled: true);
+
+  /// Free-cell image from a link: copied once, now, so players never load
+  /// it from that site (it may block them or log their IP).
+  Future<void> embedFreeImageLink(String url) => _embed(
+    () => fetchImageBytes(url.trim()),
+    failure:
+        'Esse site não deixa copiar a imagem. Baixe o arquivo e use '
+        '"Enviar do computador".',
+  );
+
+  Future<void> _embed(
+    Future<Uint8List?> Function() load, {
+    bool cancelled = false,
+    String failure = 'Não conseguimos ler essa imagem.',
+  }) async {
+    if (imageBusy) return;
+    update(() {
+      imageBusy = true;
+      imageError = null;
+    });
+    try {
+      final bytes = await load();
+      if (bytes == null) {
+        if (!cancelled) imageError = failure;
+        return;
+      }
+      freeImageUrl = await embedImage(bytes);
+    } on Object {
+      // Not an image, too big, or the browser could not decode it.
+      imageError =
+          'Esse arquivo não é uma imagem que dê para usar (PNG, JPG ou WebP).';
+    } finally {
+      update(() => imageBusy = false);
+    }
   }
 
   void reshufflePreview() =>

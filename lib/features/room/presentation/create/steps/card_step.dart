@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:tokingo/core/ui/app_theme.dart';
+import 'package:tokingo/core/ui/embedded_image.dart';
 import 'package:tokingo/core/ui/widgets.dart';
 import 'package:tokingo/features/room/presentation/create/color_picker_dialog.dart';
 import 'package:tokingo/features/room/presentation/create/create_room_controller.dart';
@@ -118,25 +119,7 @@ class _Editor extends StatelessWidget {
               ),
             ),
             if (c.freeEnabled && c.freeAvailable && c.freeUseImage)
-              FieldLabel(
-                label: 'URL da imagem',
-                child: SizedBox(
-                  width: 280,
-                  child: DraftField(
-                    initial: c.freeImageUrl,
-                    height: 44,
-                    hint: 'https://…/logo.png',
-                    semanticsLabel: 'URL da imagem do centro livre',
-                    keyboardType: TextInputType.url,
-                    onChanged: (v) => c.update(() => c.freeImageUrl = v),
-                  ),
-                ),
-              ),
-            if (c.freeEnabled &&
-                c.freeAvailable &&
-                c.freeUseImage &&
-                c.freeImageUrl.trim().isNotEmpty)
-              _ImageCheck(url: c.freeImageUrl.trim()),
+              _FreeImagePicker(c: c),
           ],
         ),
         const SizedBox(height: 18),
@@ -479,54 +462,119 @@ class _Preview extends StatelessWidget {
   }
 }
 
-/// Loads the free-cell image once so the host knows right away when the
-/// link does not work (players would see the label instead).
-class _ImageCheck extends StatelessWidget {
-  const _ImageCheck({required this.url});
+/// Free-cell image: from the computer or copied once from a link. Either
+/// way it is stored inside the room, so every player sees the same picture
+/// without loading anything from another site.
+class _FreeImagePicker extends StatefulWidget {
+  const _FreeImagePicker({required this.c});
 
-  final String url;
+  final CreateRoomController c;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 280,
-    child: Row(
-      children: [
-        SizedBox(
-          width: 44,
-          height: 44,
-          child: Image.network(
-            url,
-            key: ValueKey(url),
-            fit: BoxFit.contain,
-            webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
-            errorBuilder: (_, _, _) => const SizedBox.shrink(),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Image.network(
-            url,
-            key: ValueKey('check-$url'),
-            width: 1,
-            height: 1,
-            webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
-            frameBuilder: (_, child, frame, _) => Text(
-              frame == null ? 'Carregando a imagem…' : 'Imagem carregou ✓',
-              style: AppText.body(13, color: AppColors.graphite),
-            ),
-            errorBuilder: (_, _, _) => Text(
-              'Não conseguimos abrir essa imagem. Os jogadores verão ★ no '
-              'lugar. Use um link direto para o arquivo (.png/.jpg) que '
-              'abra sem login.',
-              style: AppText.body(
-                13,
-                weight: FontWeight.w700,
-                color: AppColors.pink,
-              ),
-            ),
-          ),
-        ),
-      ],
-    ),
+  State<_FreeImagePicker> createState() => _FreeImagePickerState();
+}
+
+class _FreeImagePickerState extends State<_FreeImagePicker> {
+  late final _link = TextEditingController(
+    text: isDataImage(widget.c.freeImageUrl) ? '' : widget.c.freeImageUrl,
   );
+
+  @override
+  void dispose() {
+    _link.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.c;
+    final bytes = dataImageBytes(c.freeImageUrl);
+    return SizedBox(
+      width: 420,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Imagem do centro',
+            style: AppText.body(13, weight: FontWeight.w700),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: AppColors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.light, width: 2),
+                ),
+                child: bytes == null
+                    ? const Center(child: Text('★'))
+                    : Image.memory(
+                        bytes,
+                        fit: BoxFit.contain,
+                        semanticLabel: 'Imagem do centro livre',
+                      ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: AppButton(
+                  label: c.imageBusy ? 'Lendo…' : 'Enviar do computador',
+                  kind: AppButtonKind.outline,
+                  height: 44,
+                  fontSize: 13,
+                  onPressed: c.imageBusy ? null : c.uploadFreeImage,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 44,
+                  child: TextField(
+                    controller: _link,
+                    keyboardType: TextInputType.url,
+                    style: AppText.body(14),
+                    decoration: const InputDecoration(
+                      hintText: 'ou cole o link: https://…/logo.png',
+                      isDense: true,
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              AppButton(
+                label: 'Copiar do link',
+                kind: AppButtonKind.outline,
+                height: 44,
+                fontSize: 13,
+                onPressed: c.imageBusy
+                    ? null
+                    : () => c.embedFreeImageLink(_link.text),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            c.imageError ??
+                (bytes != null
+                    ? 'Imagem guardada na sala ✓ Todos os jogadores vão vê-la.'
+                    : 'A imagem fica guardada na sala: ninguém precisa abrir '
+                          'outro site para vê-la.'),
+            style: AppText.body(
+              13,
+              weight: c.imageError != null ? FontWeight.w700 : FontWeight.w400,
+              color: c.imageError != null ? AppColors.pink : AppColors.graphite,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

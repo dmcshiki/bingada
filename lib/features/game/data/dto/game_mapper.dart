@@ -289,6 +289,11 @@ final class GameMapper {
     'prizes': [for (final p in g.prizes) prizeToMap(p)],
     'endOfGamePrizes': [for (final p in g.endOfGamePrizes) prizeToMap(p)],
     'prizePolicy': prizePolicyToMap(g.prizePolicy),
+    // Flat id list so the rules can check a claim's prize ('in' works on
+    // lists of strings, not on the list of prize maps).
+    'prizeIds': [
+      for (final p in [...g.prizes, ...g.endOfGamePrizes]) p.id.value,
+    ],
     'settings': settingsToMap(g.settings),
     'salt': g.salt,
     'drawCommit': g.drawCommit,

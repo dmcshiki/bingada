@@ -123,7 +123,7 @@ class GameWatchController extends ChangeNotifier {
       final presence = _presence;
       if (presence != null) {
         _subs.add(
-          presence.watchHostOnline(found.id).listen((online) {
+          presence.watchHostOnline(found.id, found.hostUid).listen((online) {
             hostOnline = online;
             notifyListeners();
           }, onError: (_) {}),

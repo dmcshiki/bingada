@@ -66,12 +66,21 @@ service cloud.firestore {
         && request.resource.data.winners.size() == 0
         && request.resource.data.drawSeed == null
         && request.resource.data.access.mode
-             in ['domain', 'sameAsHost', 'allowlist', 'public'];
+             in ['domain', 'sameAsHost', 'allowlist', 'public']
+        && freeImageOk(request.resource.data.template.free.get('imageUrl', null));
+
+      // Free-cell image: none, or embedded in the game (data URI). A link to
+      // another host could fail for some players and logs everyone's IP.
+      function freeImageOk(url) {
+        return url == null
+          || (url is string && url.size() <= 150000
+              && url.matches('^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$'));
+      }
 
       function immutableOk() {
         return !request.resource.data.diff(resource.data).affectedKeys()
           .hasAny(['access', 'template', 'prizes', 'endOfGamePrizes',
-                   'prizePolicy', 'settings', 'salt', 'drawCommit',
+                   'prizePolicy', 'prizeIds', 'settings', 'salt', 'drawCommit',
                    'hostUid', 'roomCode', 'maxPlayers', 'createdAt']);
       }
       function drawsOk() {
@@ -193,6 +202,11 @@ service cloud.firestore {
       }
 
       match /claims/{claimId} {
+        // Games created before 'prizeIds' existed skip the check.
+        function prizeInRoom(id) {
+          let ids = gameBefore(gameId).get('prizeIds', null);
+          return ids == null || id in ids;
+        }
         allow read: if canView(gameId, gameBefore(gameId));
         allow create: if signedIn()
           // One claim per player, ball and prize (the app creates it in a
@@ -220,6 +234,10 @@ service cloud.firestore {
           && request.resource.data.prizeId is string
           && request.resource.data.prizeId.size() > 0
           && request.resource.data.prizeId.size() <= 64
+          && prizeInRoom(request.resource.data.prizeId)
+          && request.resource.data.get('markedCells', []) is list
+          && request.resource.data.get('markedCells', []).size()
+               <= gameBefore(gameId).template.rows * gameBefore(gameId).template.cols
           && exists(/databases/$(database)/documents/games/$(gameId)/cards/$(request.auth.uid));
         // Host: a raffle winner who already holds a prize must choose (keep
         // or swap). Only for the winner and prize the raffle already shows.
@@ -260,7 +278,8 @@ service cloud.firestore {
             && (request.resource.data.get('releasePrizeId', null) == null
               || (request.resource.data.releasePrizeId is string
                 && request.resource.data.releasePrizeId.size() > 0
-                && request.resource.data.releasePrizeId.size() <= 64))
+                && request.resource.data.releasePrizeId.size() <= 64
+                && prizeInRoom(request.resource.data.releasePrizeId)))
             && (request.resource.data.get('choice', null) != null
               || request.resource.data.get('releasePrizeId', null) != null))
         );
