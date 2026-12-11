@@ -264,7 +264,7 @@ final class AuditService {
       };
       if (stored.isEmpty) continue;
       final outcome = const UnderdogCalculator().run(
-        cards: cards,
+        cards: expected.values.toList(),
         draws: game.draws,
         underdogPrize: u,
         winners: seqWinners,

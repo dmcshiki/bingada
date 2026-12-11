@@ -31,4 +31,23 @@ abstract final class Nickname {
         : first;
     return cut.length >= minLength ? cut : 'Jogador';
   }
+
+  /// Same nickname for people: case and spaces around don't matter.
+  static bool same(String a, String b) =>
+      normalize(a).toLowerCase() == normalize(b).toLowerCase();
+
+  /// [base] if no one in [taken] uses it, else `base 2`, `base 3`… (cut to
+  /// fit [maxLength]), so two players never show the same name (round 2, 2.2).
+  static String unique(String base, Iterable<String> taken) {
+    bool used(String n) => taken.any((t) => same(t, n));
+    if (!used(base)) return base;
+    for (var i = 2; ; i++) {
+      final suffix = ' $i';
+      final head = base.length + suffix.length > maxLength
+          ? base.substring(0, maxLength - suffix.length).trimRight()
+          : base;
+      final n = '$head$suffix';
+      if (!used(n)) return n;
+    }
+  }
 }

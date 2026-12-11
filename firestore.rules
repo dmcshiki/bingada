@@ -41,7 +41,7 @@ service cloud.firestore {
     }
 
     match /rooms/{roomCode} {
-      allow read: if true;
+      allow read: if signedIn();
       allow create: if signedIn()
         && request.resource.data.hostUid == request.auth.uid
         && roomCode.matches('^[A-HJ-NP-Z2-9]{4}$');

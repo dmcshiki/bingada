@@ -35,14 +35,21 @@ class _TiebreakDialogState extends State<TiebreakDialog> {
   /// Tied players already at the limit choose first: join or skip. Called
   /// again for anyone who joins the tie later.
   void _askNewcomers() {
+    final tied = _tied;
     final fresh = [
-      for (final t in _tied)
+      for (final t in tied)
         if (_asked.add(t.id)) t,
     ];
     if (fresh.isEmpty) return;
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => widget.controller.askTieOptIns(fresh),
-    );
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      // The whole tie: "fewest prizes" compares everyone, not only the new
+      // ones; those already asked or answered are skipped inside.
+      final ok = await widget.controller.askTieOptIns(tied);
+      // Busy with another action: forget them so the next rebuild asks.
+      if (!ok && mounted) {
+        setState(() => _asked.removeAll({for (final t in fresh) t.id}));
+      }
+    });
   }
 
   List<Claim> get _live => widget.controller.tieState(_tied).contenders;

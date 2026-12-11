@@ -15,6 +15,19 @@ final class CardGenerator {
     required String salt,
   }) => sha256Hex('${uid.value}|${gameId.value}|$salt');
 
+  /// The true cards of [stored]'s owners. The items a player wrote are never
+  /// trusted (the rules can't check them against the seed): only who plays
+  /// comes from the database, the numbers are generated again.
+  List<BingoCard> regenerateAll({
+    required List<BingoCard> stored,
+    required GameId gameId,
+    required String salt,
+    required CardTemplate template,
+  }) => [
+    for (final c in stored)
+      generate(uid: c.owner, gameId: gameId, salt: salt, template: template),
+  ];
+
   BingoCard generate({
     required UserId uid,
     required GameId gameId,

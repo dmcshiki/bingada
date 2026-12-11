@@ -7,7 +7,7 @@ const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const {
   initializeTestEnvironment, assertFails, assertSucceeds,
 } = require('@firebase/rules-unit-testing');
-const { doc, setDoc, updateDoc, writeBatch, increment } = require('firebase/firestore');
+const { doc, getDoc, setDoc, updateDoc, writeBatch, increment } = require('firebase/firestore');
 
 let env;
 const game = (over = {}) => ({
@@ -138,4 +138,12 @@ test('free-cell image must be embedded', async () => {
   await assertFails(setDoc(doc(host, 'games/g4'), withImg('data:image/png;base64,' + 'A'.repeat(150001))));
   await assertSucceeds(setDoc(doc(host, 'games/g5'), withImg('data:image/png;base64,iVBORw0KGgo=')));
   await assertSucceeds(setDoc(doc(host, 'games/g6'), withImg(null)));
+});
+
+// Round 2, 2.2: room codes are not readable without signing in.
+test('rooms readable only when signed in', async () => {
+  await env.withSecurityRulesDisabled((c) =>
+    setDoc(doc(c.firestore(), 'rooms/ABC123'), { gameId: 'g1' }));
+  await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), 'rooms/ABC123')));
+  await assertSucceeds(getDoc(doc(user('a', 'a@acme.dev'), 'rooms/ABC123')));
 });

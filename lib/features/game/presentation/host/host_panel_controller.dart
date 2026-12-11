@@ -147,6 +147,11 @@ class HostPanelController extends GameWatchController {
       if (c.prizeId != claim.prizeId || c.drawIndex != claim.drawIndex) {
         continue;
       }
+      // Only valid BINGOs open the window: an invalid one sent right after
+      // the ball must not use it up (round 2, 1.1).
+      if (c.id != claim.id && withResult(c).verdict != ClaimVerdict.valid) {
+        continue;
+      }
       final at = _seenAt[c.id];
       if (at != null && (first == null || at.isBefore(first))) first = at;
     }
@@ -774,33 +779,33 @@ class HostPanelController extends GameWatchController {
 
   /// Before a tie draw, tied players already at the limit are asked whether
   /// they join it or skip it (skipping leaves it to the others).
-  Future<void> askTieOptIns(List<Claim> tied) async {
-    await _run(() async {
-      final g = await _fresh();
-      // Under "fewest prizes" someone holding more than the others cannot
-      // win the draw: asking them would only stall the game.
-      final can = tieContenders(
-        [for (final c in tied) c.uid],
-        g.winners,
-        g.settings.tieBreak,
-      ).toSet();
-      for (final c in tied) {
-        if (!can.contains(c.uid)) continue;
-        final now = claims.firstWhere((o) => o.id == c.id, orElse: () => c);
-        if (now.tieOptIn || now.status != ClaimStatus.pending) continue;
-        if (!_needsChoice(g, c.uid, c.prizeId)) continue;
-        await _repoUpdate(
-          g,
-          _asValid(
-            now,
-            results[c.id],
-            c.prizeId,
-            ClaimStatus.awaitingChoice,
-          ).copyWith(tieOptIn: true),
-        );
-      }
-    });
-  }
+  /// False when it could not run now (another action was running): the
+  /// caller must try again, or a late tied player would never be asked.
+  Future<bool> askTieOptIns(List<Claim> tied) => _run(() async {
+    final g = await _fresh();
+    // Under "fewest prizes" someone holding more than the others cannot
+    // win the draw: asking them would only stall the game.
+    final can = tieContenders(
+      [for (final c in tied) c.uid],
+      g.winners,
+      g.settings.tieBreak,
+    ).toSet();
+    for (final c in tied) {
+      if (!can.contains(c.uid)) continue;
+      final now = claims.firstWhere((o) => o.id == c.id, orElse: () => c);
+      if (now.tieOptIn || now.status != ClaimStatus.pending) continue;
+      if (!_needsChoice(g, c.uid, c.prizeId)) continue;
+      await _repoUpdate(
+        g,
+        _asValid(
+          now,
+          results[c.id],
+          c.prizeId,
+          ClaimStatus.awaitingChoice,
+        ).copyWith(tieOptIn: true),
+      );
+    }
+  });
 
   /// A tie right now: who is still in it, who skipped, and whether someone
   /// still has to answer.

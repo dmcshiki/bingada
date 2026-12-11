@@ -5,6 +5,7 @@ import 'package:tokingo/core/types/ids.dart';
 import 'package:tokingo/features/game/domain/entities/bingo_card.dart';
 import 'package:tokingo/features/game/domain/entities/claim.dart';
 import 'package:tokingo/features/game/domain/entities/game.dart';
+import 'package:tokingo/features/game/domain/services/card_generator.dart';
 import 'package:tokingo/features/game/domain/entities/prize.dart';
 import 'package:tokingo/features/game/domain/repositories/game_repository.dart';
 import 'package:tokingo/features/game/domain/services/underdog_calculator.dart';
@@ -48,7 +49,12 @@ class GameWatchController extends ChangeNotifier {
       _cardsLoading = true;
       unawaited(
         _repo.getCards(g.id).then((c) {
-          _cards = c;
+          _cards = const CardGenerator().regenerateAll(
+            stored: c,
+            gameId: g.id,
+            salt: g.salt,
+            template: g.template,
+          );
           if (game case final now?) _refreshUnderdog(now);
           notifyListeners();
         }, onError: (Object _) => _cardsLoading = false),

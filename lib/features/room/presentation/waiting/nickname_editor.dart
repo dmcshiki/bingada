@@ -57,11 +57,16 @@ class _NicknameEditorState extends State<NicknameEditor> {
     if (error != null || !_dirty) return;
     setState(() => _saving = true);
     try {
-      await sl<GameRepository>().setNickname(
-        widget.gameId,
-        widget.uid,
-        _ctrl.text,
+      final repo = sl<GameRepository>();
+      final players = await repo.watchPlayers(widget.gameId).first;
+      final taken = players.any(
+        (p) => p.uid != widget.uid && Nickname.same(p.displayName, _ctrl.text),
       );
+      if (taken) {
+        if (mounted) setState(() => _error = 'Esse apelido já está na sala.');
+        return;
+      }
+      await repo.setNickname(widget.gameId, widget.uid, _ctrl.text);
       if (!mounted) return;
       _ctrl.text = Nickname.normalize(_ctrl.text);
       _touched = false;

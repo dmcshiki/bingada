@@ -12,6 +12,7 @@ import 'package:tokingo/features/auth/domain/auth_repository.dart';
 import 'package:tokingo/features/game/domain/entities/bingo_card.dart';
 import 'package:tokingo/features/game/domain/entities/claim.dart';
 import 'package:tokingo/features/game/domain/entities/game.dart';
+import 'package:tokingo/features/game/domain/entities/prize.dart';
 import 'package:tokingo/features/game/domain/repositories/game_repository.dart';
 import 'package:tokingo/features/game/domain/services/bingo_verifier.dart';
 import 'package:tokingo/features/game/domain/usecases/usecases.dart';
@@ -805,7 +806,13 @@ class _PrizeList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final all = game.displayPrizes;
+    // Azarão last, as in the lobby: listed first it read as the first prize.
+    final all = [
+      for (final p in game.displayPrizes)
+        if (p.pattern != PatternKind.underdog) p,
+      for (final p in game.displayPrizes)
+        if (p.pattern == PatternKind.underdog) p,
+    ];
     return SectionCard(
       radius: 24,
       padding: const EdgeInsets.all(20),

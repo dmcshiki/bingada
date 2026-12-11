@@ -162,18 +162,6 @@ class _Header extends StatelessWidget {
               ),
             ),
             HelpButton(onPressed: () => showHowToPlaySheet(context)),
-            const SizedBox(width: 10),
-            SwitchAccountButton(
-              onPressed: () async {
-                final router = GoRouter.of(context);
-                try {
-                  await sl<AuthRepository>().signOut();
-                } on Object {
-                  // Signed out or not, the login page lets them pick again.
-                }
-                router.go(AppRoutes.login);
-              },
-            ),
           ],
         ),
       ),

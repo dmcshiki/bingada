@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -38,6 +39,15 @@ Future<void> registerData({required bool demo}) async {
   }
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  // Some networks (proxies, antivirus) break Firestore's streaming channel:
+  // the listen request fails with ERR_FAILED and the lobby only moves on to
+  // the game after a reload (round 2, 2.3). Auto-detect falls back to long
+  // polling there and keeps streaming everywhere else.
+  if (kIsWeb) {
+    FirebaseFirestore.instance.settings = const Settings(
+      webExperimentalAutoDetectLongPolling: true,
+    );
+  }
   if (kUseEmulators) {
     await FirebaseAuth.instance.useAuthEmulator('localhost', 9099);
     FirebaseFirestore.instance.useFirestoreEmulator('localhost', 8080);

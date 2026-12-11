@@ -4,6 +4,7 @@ import 'package:tokingo/features/game/domain/entities/bingo_card.dart';
 import 'package:tokingo/features/game/domain/entities/card_template.dart';
 import 'package:tokingo/features/game/domain/entities/claim.dart';
 import 'package:tokingo/features/game/domain/entities/game.dart';
+import 'package:tokingo/features/game/domain/services/card_generator.dart';
 import 'package:tokingo/features/game/domain/entities/prize.dart';
 import 'package:tokingo/features/game/domain/repositories/game_repository.dart';
 import 'package:tokingo/features/game/domain/services/services.dart';
@@ -87,11 +88,15 @@ final class JoinGame {
       salt: game.salt,
       template: game.template,
     );
+    final others = await _repo.watchPlayers(game.id).first;
     await _repo.join(
       game.id,
       player: Player(
         uid: user.uid,
-        displayName: Nickname.fromName(user.displayName),
+        displayName: Nickname.unique(Nickname.fromName(user.displayName), [
+          for (final p in others)
+            if (p.uid != user.uid) p.displayName,
+        ]),
         photoUrl: _googlePhoto(user.photoUrl),
         joinedAt: DateTime.now().toUtc(),
       ),
@@ -428,7 +433,14 @@ final class AwardUnderdog {
     if (!hasPending(game)) return const [];
     final seed = await _secrets.loadDrawSeed(game.id);
     if (seed == null) return const [];
-    final cards = _cards[game.id] ??= await _repo.getCards(game.id);
+    // Regenerated, not the stored items: a player who rewrites their card
+    // could otherwise dodge the balls and win the azarão (round 2, 2.1).
+    final cards = _cards[game.id] ??= const CardGenerator().regenerateAll(
+      stored: await _repo.getCards(game.id),
+      gameId: game.id,
+      salt: game.salt,
+      template: game.template,
+    );
     // Real tie (the last ones fell on the same ball): the host draws it on
     // screen instead of it being picked silently. With "fewest prizes" only
     // those holding the fewest go to the draw (one left wins directly).
