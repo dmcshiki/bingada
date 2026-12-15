@@ -261,7 +261,10 @@ final class FirebaseGameRepository implements GameRepository {
     // and was then rejected when the host had just drawn a ball).
     // One id per player, ball and prize: a second tap or a page reload
     // cannot create a duplicate claim.
-    final created = await _db.runTransaction<ClaimId>((tx) async {
+    // A ball drawn between our read and the commit makes the rules see one
+    // more draw than drawIndex and deny with permission-denied (not a
+    // retryable conflict). Read the game again and try once more.
+    Future<ClaimId> attempt() => _db.runTransaction<ClaimId>((tx) async {
       final game = _snap(await tx.get(_game(id)));
       if (game.status != GameStatus.running) {
         throw const GameFailure(GameFailureCode.finished);
@@ -284,6 +287,13 @@ final class FirebaseGameRepository implements GameRepository {
       );
       return ClaimId(ref.id);
     });
+    ClaimId created;
+    try {
+      created = await attempt();
+    } on FirebaseException catch (e) {
+      if (e.code != 'permission-denied') rethrow;
+      created = await attempt();
+    }
     // Best effort: rules let any player bump only this field.
     try {
       await _game(id).update({'lastActivityAt': FieldValue.serverTimestamp()});
