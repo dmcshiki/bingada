@@ -159,6 +159,7 @@ final class CallBingo {
     Game game,
     Set<int> marked, {
     Set<PrizeId> gaveUp = const {},
+    BingoCard? card,
   }) {
     // A prize this player gave up is never theirs to claim again: skip it so
     // a second open prize the marks also complete is the one called.
@@ -169,15 +170,31 @@ final class CallBingo {
     if (open.isEmpty) return null;
     // Several prizes may be open at once: claim the one the marks complete.
     final t = game.template;
-    final filled = {...marked, ?t.freeCellIndex};
-    return open
-        .firstWhere(
-          (p) => const PatternDetector()
-              .completed(filled: filled, rows: t.rows, cols: t.cols, prize: p)
-              .isNotEmpty,
-          orElse: () => open.first,
-        )
-        .id;
+    Prize? firstDone(Set<int> cells) {
+      final filled = {...cells, ?t.freeCellIndex};
+      for (final p in open) {
+        final done = const PatternDetector().completed(
+          filled: filled,
+          rows: t.rows,
+          cols: t.cols,
+          prize: p,
+        );
+        if (done.isNotEmpty) return p;
+      }
+      return null;
+    }
+
+    // Count first only the marks whose number already came out: a stray
+    // mark on an undrawn corner made "Quatro cantos" win over the real
+    // Horizontal, and the BINGO was then rejected.
+    final drawn = game.draws.toSet();
+    final real = card == null
+        ? null
+        : firstDone({
+            for (final i in marked)
+              if (i < card.cells.length && drawn.contains(card.cells[i])) i,
+          });
+    return (real ?? firstDone(marked) ?? open.first).id;
   }
 
   /// The repository fixes the ball index and the prize from the server's
@@ -187,8 +204,9 @@ final class CallBingo {
     UserId uid,
     Set<int> marked, {
     Set<PrizeId> gaveUp = const {},
+    BingoCard? card,
   }) {
-    final prize = prizeFor(game, marked, gaveUp: gaveUp);
+    final prize = prizeFor(game, marked, gaveUp: gaveUp, card: card);
     if (game.status != GameStatus.running || prize == null) {
       throw const GameFailure(GameFailureCode.finished);
     }
@@ -202,7 +220,7 @@ final class CallBingo {
         markedCells: marked.toList()..sort(),
         createdAt: DateTime.now().toUtc(),
       ),
-      prizeFor: (fresh) => prizeFor(fresh, marked, gaveUp: gaveUp),
+      prizeFor: (fresh) => prizeFor(fresh, marked, gaveUp: gaveUp, card: card),
     );
   }
 }

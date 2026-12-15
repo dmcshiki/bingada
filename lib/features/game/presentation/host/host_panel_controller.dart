@@ -140,7 +140,7 @@ class HostPanelController extends GameWatchController {
   /// A valid BINGO can only be confirmed this long after the first one of
   /// its prize and ball reached the host: others who closed on the same
   /// number get time to call, so a tie is not decided by reflexes.
-  Duration tieWindow = const Duration(seconds: 6);
+  Duration tieWindow = Duration.zero;
 
   /// How long a player may take to answer (keep/swap, join/skip) before the
   /// host may answer for them: nobody can hold the room forever.

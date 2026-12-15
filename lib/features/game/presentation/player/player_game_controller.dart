@@ -361,7 +361,7 @@ class PlayerGameController extends GameWatchController {
     final gaveUp = prizesGivenUp(u.uid, claims);
     // One BINGO per player, ball and prize: after a refused one on this
     // ball, the next try is on the next number.
-    final next = CallBingo.prizeFor(g, marked, gaveUp: gaveUp);
+    final next = CallBingo.prizeFor(g, marked, gaveUp: gaveUp, card: card);
     if (claims.any(
       (c) =>
           c.uid == u.uid &&
@@ -481,6 +481,7 @@ class PlayerGameController extends GameWatchController {
         u.uid,
         marked,
         gaveUp: prizesGivenUp(u.uid, claims),
+        card: card,
       );
     } on GameFailure catch (e) {
       sendError = e.message.isEmpty
