@@ -109,8 +109,14 @@ class HostPanelController extends GameWatchController {
   @override
   Future<void> start() async {
     await super.start();
+    // Also repaint on the tick right after the last countdown ends: the
+    // previous paint may have shown "Aguarde 1s" with only ms left, and with
+    // no repaint the button stayed stuck there.
+    var counting = false;
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (_hasCountdown) notifyListeners();
+      final was = counting;
+      counting = _hasCountdown;
+      if (counting || was) notifyListeners();
     });
     final g = game;
     final presence = presenceRepository;
