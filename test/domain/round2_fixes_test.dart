@@ -32,9 +32,7 @@ void main() {
       template: template,
     );
     // A card rewritten to numbers that never come out.
-    final forged = real.copyWith(
-      cells: [for (final _ in real.cells) null],
-    );
+    final forged = real.copyWith(cells: [for (final _ in real.cells) null]);
     final out = gen.regenerateAll(
       stored: [forged],
       gameId: gameId,

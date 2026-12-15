@@ -333,6 +333,13 @@ class PlayerGameController extends GameWatchController {
     final g = game;
     final u = user;
     if (g == null || u == null) return null;
+    // Firebase keeps one login per browser: signing in with another account
+    // in another tab swaps it here too, and the BINGO would go out under an
+    // account without this card (denied by the rules).
+    final c = card;
+    if (c != null && c.owner != u.uid) {
+      return 'OUTRA CONTA ENTROU NESTE NAVEGADOR · RECARREGUE';
+    }
     final open = g.openPrizes;
     if (open.isEmpty) return 'Nenhum prêmio em jogo agora';
     final block = _penalty.blockFor(
