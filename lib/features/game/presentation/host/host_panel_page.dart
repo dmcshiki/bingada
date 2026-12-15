@@ -941,10 +941,38 @@ class _PlayersList extends StatelessWidget {
 }
 
 /// 11c – end the game early.
-class EndGameDialog extends StatelessWidget {
+class EndGameDialog extends StatefulWidget {
   const EndGameDialog({required this.game, super.key});
 
   final Game game;
+
+  @override
+  State<EndGameDialog> createState() => _EndGameDialogState();
+}
+
+class _EndGameDialogState extends State<EndGameDialog> {
+  // The end button sits right under SORTEAR: a burst of clicks (or a layout
+  // shift) could open this dialog and confirm it in one go. The confirm
+  // button only wakes up after a short pause.
+  static const _arm = Duration(seconds: 2);
+  bool _armed = false;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(_arm, () {
+      if (mounted) setState(() => _armed = true);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Game get game => widget.game;
 
   @override
   Widget build(BuildContext context) {
@@ -1016,7 +1044,9 @@ class EndGameDialog extends StatelessWidget {
                     label: 'Encerrar partida',
                     kind: AppButtonKind.danger,
                     height: 56,
-                    onPressed: () => Navigator.of(context).pop(true),
+                    onPressed: _armed
+                        ? () => Navigator.of(context).pop(true)
+                        : null,
                   ),
                 ],
               ),
