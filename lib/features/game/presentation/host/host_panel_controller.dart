@@ -505,6 +505,7 @@ class HostPanelController extends GameWatchController {
         g.draws.isNotEmpty &&
         _winnable(g).isEmpty &&
         (g.raffle == null || g.raffle!.winner != null) &&
+        !_drawnNotRecorded(g) &&
         !claims.any(
           (c) =>
               c.status == ClaimStatus.awaitingChoice ||
@@ -512,6 +513,14 @@ class HostPanelController extends GameWatchController {
         )) {
       unawaited(_run(_endIfDone));
     }
+  }
+
+  /// The next final-draw prize was already drawn, but its winner is not
+  /// recorded yet. Waiting is all there is to do: acting again would draw it
+  /// twice, and retrying on every pass would never stop.
+  static bool _drawnNotRecorded(Game g) {
+    final next = g.pendingFinalRaffle.firstOrNull;
+    return next != null && g.raffle?.prizeId == next;
   }
 
   Future<Game> _fresh() async {
@@ -801,6 +810,10 @@ class HostPanelController extends GameWatchController {
     if (r == null || r.winner != null) return false;
     return _run(() async {
       final g = await _fresh();
+      // Already has its winner (drawn before): never a second copy.
+      if (g.isWon(r.prizeId) && r.kind != RaffleKind.underdogTie) {
+        return _endIfDone();
+      }
       final uid = await _resolveTie(g, r.candidates, prizeId: r.prizeId);
       await repository.setRaffle(g.id, r.copyWith(winner: uid));
       // One of those who bingoed with the releaser: their claim carries the
@@ -989,6 +1002,9 @@ class HostPanelController extends GameWatchController {
     if (!_endingEarly && _winnable(g).isNotEmpty) return;
     if (claims.any((c) => c.status == ClaimStatus.awaitingChoice)) return;
     if (g.raffle case final r? when r.winner == null) return;
+    // Its draw already has a winner whose prize is not visible yet: drawing
+    // it again would pick the same person and record the prize twice.
+    if (_drawnNotRecorded(g)) return;
     final next = g.pendingFinalRaffle.firstOrNull;
     if (next != null && players.isNotEmpty) {
       await repository.setRaffle(

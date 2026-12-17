@@ -165,6 +165,89 @@ void main() {
     expect(r.firstWhere((c) => c.title.startsWith('Pedidos')).result, '3/3');
   });
 
+  test('a claim for a prize later sent to the final draw still checks', () {
+    // Alice won Horizontal, later swapped it for Vertical: Horizontal went to
+    // the final draw. Her Horizontal BINGO was valid when she called it, even
+    // though the prize sits in the final-draw list at the end of the game.
+    final full = makeGame(seed: drawSeed, cardsHash: hash, draws: seq);
+    List<int> marksAt(int n) {
+      final drawn = seq.take(n).toSet();
+      return [
+        for (final (i, id) in cards[0].cells.indexed)
+          if (id != null && drawn.contains(id)) i,
+      ];
+    }
+
+    ClaimVerdict verdictOf(Claim c, Game g) => const BingoVerifier()
+        .verify(
+          game: g,
+          claim: c,
+          card: cards[0],
+          expectedCard: cards[0],
+          history: const [],
+        )
+        .verdict;
+
+    int firstValid(PrizeId prize) {
+      for (var n = 1; n <= seq.length; n++) {
+        final c = makeClaim(drawIndex: n, prizeId: prize, marked: marksAt(n));
+        if (verdictOf(c, full) == ClaimVerdict.valid) return n;
+      }
+      return -1;
+    }
+
+    final h = firstValid(p1.id);
+    final v = firstValid(p2.id);
+    expect([h, v], everyElement(greaterThan(0)));
+    final x = (h > v ? h : v) + 1;
+    final c1 = makeClaim(drawIndex: h, marked: marksAt(h));
+    final c2 = makeClaim(
+      id: 'c2',
+      drawIndex: x,
+      prizeId: p2.id,
+      marked: marksAt(x),
+    );
+    final g = full.copyWith(
+      winners: [
+        Winner(prizeId: p2.id, uid: const UserId('alice'), drawIndex: x),
+        Winner(
+          prizeId: p1.id,
+          uid: const UserId('bob'),
+          drawIndex: seq.length,
+          raffled: true,
+        ),
+      ],
+      finalRaffle: [p1.id],
+    );
+    final claims = [
+      c1.copyWith(verdict: verdictOf(c1, full), status: ClaimStatus.confirmed),
+      c2.copyWith(
+        verdict: verdictOf(c2, full),
+        status: ClaimStatus.confirmed,
+        releasePrizeId: p1.id,
+      ),
+    ];
+    expect(claims.map((c) => c.verdict), everyElement(ClaimVerdict.valid));
+    final r = audit.audit(game: g, cards: cards, claims: claims);
+    expect(r.firstWhere((c) => c.title.startsWith('Pedidos')).result, '2/2');
+    expect(r.firstWhere((c) => c.title.startsWith('Prêmios')).result, '2/2');
+  });
+
+  test('the same winner recorded twice fails the prize check', () {
+    final w = Winner(
+      prizeId: p1.id,
+      uid: const UserId('alice'),
+      drawIndex: 40,
+      raffled: true,
+    );
+    final r = audit.audit(
+      game: finished().copyWith(winners: [w, w], finalRaffle: [p1.id]),
+      cards: cards,
+      claims: const [],
+    );
+    expect(r.firstWhere((c) => c.title.startsWith('Prêmios')).result, '0/2');
+  });
+
   test('wrong stored verdict is detected', () {
     final claim = makeClaim(drawIndex: 40, verdict: ClaimVerdict.valid);
     final r = audit.audit(game: finished(), cards: cards, claims: [claim]);

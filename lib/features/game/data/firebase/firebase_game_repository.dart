@@ -384,10 +384,18 @@ final class FirebaseGameRepository implements GameRepository {
       _guard(() async {
         await _db.runTransaction<void>((tx) async {
           final game = _snap(await tx.get(_game(id)));
+          // The same winner twice (a repeated call) is recorded once.
+          final fresh = [
+            for (final w in winners)
+              if (!game.winners.any(
+                (o) => o.prizeId == w.prizeId && o.uid == w.uid,
+              ))
+                w,
+          ];
+          if (fresh.isEmpty) return;
           tx.update(_game(id), {
             'winners': [
-              for (final w in [...game.winners, ...winners])
-                _map.winnerToMap(w),
+              for (final w in [...game.winners, ...fresh]) _map.winnerToMap(w),
             ],
             'currentPrizeIndex': game.currentPrizeIndex + 1,
             'lastActivityAt': FieldValue.serverTimestamp(),

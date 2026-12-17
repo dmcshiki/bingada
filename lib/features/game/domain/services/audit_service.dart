@@ -180,9 +180,22 @@ final class AuditService {
         for (final h in sortedClaims)
           if (h.drawIndex < cl.drawIndex) h,
       ];
+      // The final-draw list grows during the game: at this claim only the
+      // prizes given up on an earlier ball were already out of play.
+      final finalRaffle = [
+        for (final id in game.finalRaffle)
+          if (sortedClaims.any(
+            (h) =>
+                h.drawIndex < cl.drawIndex &&
+                (h.releasePrizeId == id ||
+                    (h.status == ClaimStatus.declined &&
+                        (h.offerPrizeId ?? h.prizeId) == id)),
+          ))
+            id,
+      ];
       final ok = _winnersAt(game, sortedClaims, cl).any((winners) {
         final r = const BingoVerifier().verify(
-          game: game.copyWith(winners: winners),
+          game: game.copyWith(winners: winners, finalRaffle: finalRaffle),
           claim: cl,
           card: card,
           expectedCard: exp,

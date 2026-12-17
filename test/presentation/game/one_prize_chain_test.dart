@@ -252,6 +252,7 @@ void main() {
   _morePrizesThanPlayers();
   _endEarlyDraws();
   _sameBallTies();
+  _noDuplicateWinner();
   _reportFixes();
   test(
     '(a) A keeps Cartela cheia: Vertical leaves the game for the final draw',
@@ -846,4 +847,54 @@ void _sameBallTies() {
     expect(held(repo, _b), {_hor});
     expect(repo.game.finalRaffle, [_full]);
   });
+}
+
+/// Report 2026-12-17: one prize of the final draw showed twice on the result
+/// page (same winner: the draw is deterministic, so a second draw of the
+/// same prize picks the same person).
+void _noDuplicateWinner() {
+  test('(n) a final draw already decided is not opened again while its '
+      'winner is not visible yet', () async {
+    final (h, repo) = await _setup(const [], [_a, _b, _c]);
+    repo.emitClaims(const []);
+    // Drawn (winner on screen) but the prize write not seen yet.
+    repo.game = repo.game.copyWith(
+      winners: [_w(_hor, _a), _w(_ver, _b), _w(_full, _c)],
+      finalRaffle: const [_und],
+      raffle: const Raffle(
+        prizeId: _und,
+        candidates: [_a, _b, _c],
+        kind: RaffleKind.finalDraw,
+        winner: _b,
+      ),
+    );
+    repo._emitGame();
+    await pumpEventQueue(times: 50);
+    await h.endEarly();
+    await pumpEventQueue(times: 50);
+    expect(repo.game.raffle?.winner, _b, reason: 'not reopened');
+    expect(repo.finishCalls, 0);
+  });
+
+  test(
+    '(o) SORTEAR on a prize that already has its winner adds no copy',
+    () async {
+      final (h, repo) = await _setup(const [], [_a, _b, _c]);
+      repo.emitClaims(const []);
+      repo.game = repo.game.copyWith(
+        winners: [_w(_hor, _a), _w(_ver, _b), _w(_full, _c), _w(_und, _b)],
+        finalRaffle: const [_und],
+        raffle: const Raffle(
+          prizeId: _und,
+          candidates: [_a, _b, _c],
+          kind: RaffleKind.finalDraw,
+        ),
+      );
+      repo._emitGame();
+      await pumpEventQueue(times: 50);
+      await h.runRaffle();
+      await pumpEventQueue(times: 50);
+      expect(repo.game.winnersOf(_und), hasLength(1));
+    },
+  );
 }

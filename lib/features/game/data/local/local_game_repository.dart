@@ -402,9 +402,16 @@ final class LocalGameRepository implements GameRepository {
   Future<void> confirmPrize(GameId id, {required List<Winner> winners}) async {
     final game = _requireGame(id);
     _requireHost(game);
+    // The same winner twice (a repeated call) is recorded once.
+    final fresh = [
+      for (final w in winners)
+        if (!game.winners.any((o) => o.prizeId == w.prizeId && o.uid == w.uid))
+          w,
+    ];
+    if (fresh.isEmpty) return;
     _writeGame(
       game.copyWith(
-        winners: [...game.winners, ...winners],
+        winners: [...game.winners, ...fresh],
         currentPrizeIndex: game.currentPrizeIndex + 1,
       ),
     );
