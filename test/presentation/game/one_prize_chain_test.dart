@@ -325,11 +325,6 @@ void main() {
   });
 }
 
-List<PrizeId> _policyHeld(UserId uid, Game g, {required PrizeId except}) => [
-  for (final w in g.winners)
-    if (w.uid == uid && w.prizeId != except) w.prizeId,
-];
-
 void _forgedRelease() {
   test('(e) a forged release of a prize not held keeps the old one', () async {
     final (h, repo) = await _setup([_w(_ver, _a)], [_a, _b]);
