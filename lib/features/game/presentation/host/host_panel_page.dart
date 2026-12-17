@@ -93,6 +93,7 @@ class _HostPanelPageState extends State<HostPanelPage> {
         await showDialog<void>(
           context: context,
           barrierDismissible: false,
+          useSafeArea: false,
           builder: (_) => TiebreakDialog(controller: _c, tied: tied),
         );
     }

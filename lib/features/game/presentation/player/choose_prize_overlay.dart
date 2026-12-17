@@ -10,6 +10,7 @@ import 'package:tokingo/features/game/domain/entities/prize.dart';
 import 'package:tokingo/features/game/domain/services/prize_policy_evaluator.dart';
 import 'package:tokingo/features/game/presentation/common/game_format.dart';
 import 'package:tokingo/features/game/presentation/common/game_widgets.dart';
+import 'package:tokingo/features/game/presentation/common/tie_stakes.dart';
 
 /// Valid BINGO that would put the player over the room's prize limit: they
 /// pick which prize to give up (the new one or one they already hold). Only
@@ -226,11 +227,18 @@ class ChoosePrizeOverlay extends StatelessWidget {
                   'Você já tem ${held.length} '
                   '${held.length == 1 ? 'prêmio' : 'prêmios'}'
                   '${limit == null ? '' : ' (o limite da sala é $limit)'}. '
-                  'Quer entrar no sorteio? Se ganhar, escolhe com quais prêmios '
-                  'fica e o que sobrar vai para quem bingou com você. Se pular, '
-                  'o prêmio fica com eles.',
+                  'Quer entrar no sorteio?',
                   textAlign: TextAlign.center,
                   style: AppText.body(17, height: 1.5),
+                ),
+              ),
+              const SizedBox(height: 16),
+              TieStakesBox(
+                stakes: TieStakes.of(
+                  game: game,
+                  claim: claim,
+                  claims: claims,
+                  players: players,
                 ),
               ),
               const SizedBox(height: 22),
