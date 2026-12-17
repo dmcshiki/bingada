@@ -32,21 +32,17 @@ List<UserId> tieContenders(
   ];
 }
 
-/// What happens to a prize a player gives up because of the room limit.
-enum OverLimitRule {
-  /// It goes back into play (the bingo continues for it).
-  backToGame,
-
-  /// The host draws it among everyone still under the limit.
-  raffle,
-}
-
 enum RaffleKind {
   /// The last players of the azarão fell on the same ball.
   underdogTie,
 
-  /// A prize given up over the limit, drawn among the others.
+  /// A prize given up over the limit, drawn among the others tied with the
+  /// one who gave it up.
   released,
+
+  /// End of the game: a prize nobody kept, drawn among every player. The
+  /// winner keeps it with no choice, whatever they already hold.
+  finalDraw,
 }
 
 /// A prize drawn by the host on screen (stream shows it too). Set with
@@ -95,7 +91,6 @@ abstract class GameSettings with _$GameSettings {
     /// Tie-break of the underdog prize. Null (old games) = same as [tieBreak].
     TieBreakRule? underdogTieBreak,
     @Default(ClaimPenaltyPolicy.none()) ClaimPenaltyPolicy claimPenalty,
-    @Default(OverLimitRule.backToGame) OverLimitRule overLimit,
   }) = _GameSettings;
 }
 
@@ -160,6 +155,10 @@ abstract class Game with _$Game {
 
     /// Draw in progress or just decided (see [Raffle]).
     Raffle? raffle,
+
+    /// Prizes a winner gave up (over the limit) with nobody tied to take
+    /// them: out of play, drawn among every player at the end of the game.
+    @Default(<PrizeId>[]) List<PrizeId> finalRaffle,
   }) = _Game;
 
   /// A lobby/running game with no activity for this long ends as abandoned.
@@ -182,7 +181,7 @@ abstract class Game with _$Game {
   List<Prize> get openPrizes {
     final left = [
       for (final p in prizes)
-        if (!isWon(p.id)) p,
+        if (!isWon(p.id) && !finalRaffle.contains(p.id)) p,
     ];
     final early = [
       for (final p in left)
@@ -190,6 +189,12 @@ abstract class Game with _$Game {
     ];
     return early.isNotEmpty ? early : left;
   }
+
+  /// Prizes kept for the final draw that nobody has won yet, in order.
+  List<PrizeId> get pendingFinalRaffle => [
+    for (final id in finalRaffle)
+      if (!isWon(id)) id,
+  ];
 
   /// First open prize (kept for single-prize copy).
   Prize? get currentPrize => openPrizes.firstOrNull;

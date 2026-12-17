@@ -427,9 +427,15 @@ class HostPanelController extends GameWatchController {
     if (game == null) return false;
     return await _run(() async {
       final g = await _fresh();
-      final win = tied.firstWhere((c) => c.uid == winner);
+      final win = _live(tied.firstWhere((c) => c.uid == winner));
       await _parkOthers(g, win);
-      await _award(win, results[win.id], win.prizeId, tieBreak: true);
+      await _award(
+        win,
+        results[win.id],
+        win.prizeId,
+        tieBreak: true,
+        swap: win.tieOptIn,
+      );
     });
   }
 
@@ -537,12 +543,15 @@ class HostPanelController extends GameWatchController {
 
   /// Gives [prize] to the player of [c]. When that would exceed the room's
   /// limit they are asked first (`awaitingChoice`); [_applyChoice] continues.
+  /// With [swap] (a tied player at the limit who chose to join the draw)
+  /// they are not asked: they trade the prize they held for this one.
   Future<void> _award(
     Claim c,
     ClaimResult? r,
     PrizeId prize, {
     bool tieBreak = false,
     bool raffled = false,
+    bool swap = false,
   }) async {
     final g = await _fresh();
     // One winner per prize. A BINGO that reaches the host after the prize
@@ -564,6 +573,18 @@ class HostPanelController extends GameWatchController {
       return _endIfDone();
     }
     if (_needsChoice(g, c.uid, prize)) {
+      final give = swap
+          ? _policy
+                .releaseOptions(
+                  held: _policy.heldBy(c.uid, g.winners, except: prize),
+                  offer: prize,
+                  policy: g.prizePolicy,
+                )
+                .where((p) => p != prize)
+                .toList()
+          : const <PrizeId>[];
+      // One prize to trade: done. Several (a limit over 1): they pick.
+      if (give.length == 1) return _swap(g, c, r, prize, give.single);
       await _repoUpdate(g, _asValid(c, r, prize, ClaimStatus.awaitingChoice));
       return;
     }
@@ -577,6 +598,85 @@ class HostPanelController extends GameWatchController {
         raffled: raffled,
       ),
     ]);
+  }
+
+  /// [c]'s player trades [held] for [prize]; [held] goes to those tied with
+  /// them who have room for it ([_handOut]).
+  Future<void> _swap(
+    Game g,
+    Claim c,
+    ClaimResult? r,
+    PrizeId prize,
+    PrizeId held,
+  ) async {
+    await repository.setWinners(g.id, [
+      for (final w in g.winners)
+        if (!(w.uid == c.uid && w.prizeId == held)) w,
+      Winner(
+        prizeId: prize,
+        uid: c.uid,
+        drawIndex: c.drawIndex,
+        tieBreak: true,
+      ),
+    ]);
+    await _repoUpdate(
+      g,
+      _asValid(
+        c,
+        r,
+        prize,
+        ClaimStatus.confirmed,
+      ).copyWith(releasePrizeId: held),
+    );
+    await _handOut(held, c);
+  }
+
+  /// A prize [from]'s player let go of (not the one they bingoed): it goes
+  /// to the others tied with them who can still take it. One takes it, 2+
+  /// draw for it on screen; nobody (everyone at the limit) → final draw.
+  Future<void> _handOut(PrizeId prizeId, Claim from) async {
+    final g = await _fresh();
+    final prize = g.prizeById(prizeId);
+    final pool = <UserId, Claim>{};
+    for (final o in claims) {
+      if (o.id == from.id ||
+          o.uid == from.uid ||
+          o.prizeId != from.prizeId ||
+          o.drawIndex != from.drawIndex ||
+          o.status != ClaimStatus.tied ||
+          withResult(o).verdict != ClaimVerdict.valid ||
+          prize == null ||
+          !_policy.isEligible(
+            uid: o.uid,
+            target: prize,
+            winners: g.winners,
+            policy: g.prizePolicy,
+          )) {
+        continue;
+      }
+      pool[o.uid] ??= o;
+    }
+    if (pool.isEmpty) return _releaseFree(prizeId, releasedBy: from.uid);
+    if (pool.length == 1) {
+      final next = pool.values.single;
+      await _award(
+        next,
+        results[next.id],
+        prizeId,
+        tieBreak: true,
+        raffled: true,
+      );
+      return _endIfDone();
+    }
+    await repository.setRaffle(
+      g.id,
+      Raffle(
+        prizeId: prizeId,
+        candidates: pool.keys.toList(),
+        kind: RaffleKind.released,
+        releasedBy: from.uid,
+      ),
+    );
   }
 
   /// Applies the player's answer. The prize they let go goes to the others
@@ -648,9 +748,8 @@ class HostPanelController extends GameWatchController {
     }
     // Those tied with them only completed this claim's prize: a different
     // prize they released (the one they held) is not theirs to take.
-    if (pool.isEmpty || released != c.prizeId) {
-      return _releaseFree(released, releasedBy: c.uid);
-    }
+    if (released != c.prizeId) return _handOut(released, c);
+    if (pool.isEmpty) return _releaseFree(released, releasedBy: c.uid);
     if (pool.length == 1) {
       final next = pool.single;
       await _award(
@@ -681,42 +780,15 @@ class HostPanelController extends GameWatchController {
       if (prizesGivenUp(uid, claims).contains(prize)) uid,
   };
 
-  /// A prize nobody tied for was given up: back into play, or drawn among
-  /// everyone still under the limit (room setting). The azarão is always
-  /// drawn, since its race is already over.
+  /// A prize nobody tied for was given up: it leaves the game and waits
+  /// for the final draw, among every player, once nothing else is left.
   Future<void> _releaseFree(PrizeId prizeId, {UserId? releasedBy}) async {
     final g = await _fresh();
-    final prize = g.prizeById(prizeId);
-    if (prize == null) return _endIfDone();
-    final underdog = prize.pattern == PatternKind.underdog;
-    // With every ball already drawn nobody can win it in play anymore: it
-    // is drawn instead, or the game would never end.
-    final exhausted = g.draws.length >= g.template.pool.length;
-    if (g.settings.overLimit == OverLimitRule.raffle || underdog || exhausted) {
-      // Everyone joins, prize holders too (a winner may swap for it), except
-      // whoever already gave this prize up: that set only grows, so a chain
-      // of swaps always ends.
-      final out = _gaveUp(prizeId)..addAll([?releasedBy]);
-      final candidates = [
-        for (final p in players)
-          if (!out.contains(p.uid) &&
-              !g.winners.any((w) => w.uid == p.uid && w.prizeId == prizeId))
-            p.uid,
-      ];
-      if (candidates.isNotEmpty) {
-        await repository.setRaffle(
-          g.id,
-          Raffle(
-            prizeId: prizeId,
-            candidates: candidates,
-            kind: RaffleKind.released,
-            releasedBy: releasedBy,
-          ),
-        );
-        return;
-      }
+    if (g.prizeById(prizeId) != null &&
+        !g.isWon(prizeId) &&
+        !g.finalRaffle.contains(prizeId)) {
+      await repository.setFinalRaffle(g.id, [...g.finalRaffle, prizeId]);
     }
-    // Back into play: it has no winner now, so it is open again.
     await _endIfDone();
   }
 
@@ -733,10 +805,10 @@ class HostPanelController extends GameWatchController {
       await repository.setRaffle(g.id, r.copyWith(winner: uid));
       // One of those who bingoed with the releaser: their claim carries the
       // prize (and the limit check, if they hit it).
-      for (final o in claims) {
+      for (final o in claims.reversed) {
         if (o.uid == uid &&
-            o.prizeId == r.prizeId &&
-            o.status == ClaimStatus.tied) {
+            o.status == ClaimStatus.tied &&
+            (o.prizeId == r.prizeId || r.kind == RaffleKind.released)) {
           await _award(
             o,
             results[o.id],
@@ -748,8 +820,10 @@ class HostPanelController extends GameWatchController {
         }
       }
       // Already holds a prize: they choose (keep or swap) like after a
-      // BINGO; [_applyChoice] passes on whatever they give up.
-      if (_needsChoice(g, uid, r.prizeId)) {
+      // BINGO; [_applyChoice] passes on whatever they give up. Not in the
+      // final draw: whoever is drawn there keeps it, whatever they hold.
+      final finalDraw = r.kind == RaffleKind.finalDraw;
+      if (!finalDraw && _needsChoice(g, uid, r.prizeId)) {
         await repository.offerRaffleWin(
           g.id,
           Claim(
@@ -770,14 +844,15 @@ class HostPanelController extends GameWatchController {
         uid: uid,
         drawIndex: g.draws.length,
         tieBreak: true,
-        raffled: r.kind == RaffleKind.released,
+        raffled: r.kind != RaffleKind.underdogTie,
       );
       if (g.prizes.any((p) => p.id == r.prizeId)) {
         await _confirmPrize(g, [w]);
       } else {
         await repository.awardPrize(g.id, winners: [w]);
-        await _endIfDone();
       }
+      // The next prize of the final draw, or the end of the game.
+      await _endIfDone();
     });
   }
 
@@ -872,9 +947,20 @@ class HostPanelController extends GameWatchController {
   );
 
   Future<bool> awardSoleTied(Claim c) => _run(() async {
-    await _parkOthers(await _fresh(), c);
-    await _award(c, results[c.id], c.prizeId, tieBreak: true);
+    final live = _live(c);
+    await _parkOthers(await _fresh(), live);
+    await _award(
+      live,
+      results[live.id],
+      live.prizeId,
+      tieBreak: true,
+      swap: live.tieOptIn,
+    );
   });
+
+  /// The latest copy of [c] (the screen may hold an older one).
+  Claim _live(Claim c) =>
+      claims.firstWhere((o) => o.id == c.id, orElse: () => c);
 
   /// Everyone in the tie skipped: the prize follows the room rule.
   Future<bool> releaseSkippedTie(PrizeId prize) =>
@@ -891,11 +977,34 @@ class HostPanelController extends GameWatchController {
     ];
   }
 
+  /// The host chose to end the game early: once the final draw is done it
+  /// ends as abandoned, whatever is still open.
+  bool _endingEarly = false;
+
+  /// Before ending, the prizes nobody kept are drawn one at a time among
+  /// every player (the host presses SORTEAR for each).
   Future<void> _endIfDone() async {
     final g = await _fresh();
-    if (g.status != GameStatus.running || _winnable(g).isNotEmpty) return;
+    if (g.status != GameStatus.running) return;
+    if (!_endingEarly && _winnable(g).isNotEmpty) return;
     if (claims.any((c) => c.status == ClaimStatus.awaitingChoice)) return;
-    await _endGame(g);
+    if (g.raffle case final r? when r.winner == null) return;
+    final next = g.pendingFinalRaffle.firstOrNull;
+    if (next != null && players.isNotEmpty) {
+      await repository.setRaffle(
+        g.id,
+        Raffle(
+          prizeId: next,
+          candidates: [for (final p in players) p.uid],
+          kind: RaffleKind.finalDraw,
+        ),
+      );
+      return;
+    }
+    await _endGame(
+      g,
+      status: _endingEarly ? GameStatus.abandoned : GameStatus.finished,
+    );
   }
 
   Future<void> _repoUpdate(Game g, Claim c) => repository.updateClaim(g.id, c);
@@ -918,6 +1027,7 @@ class HostPanelController extends GameWatchController {
   }
 
   /// 11c → abandoned. Blocked while claims wait (see [endBlockedReason]).
+  /// The final draw still runs first (one SORTEAR per prize on the list).
   Future<bool> endEarly() async {
     final g = game;
     if (g == null) return false;
@@ -927,7 +1037,8 @@ class HostPanelController extends GameWatchController {
       super.notifyListeners();
       return false;
     }
-    return await _run(() => _endGame(g, status: GameStatus.abandoned));
+    _endingEarly = true;
+    return await _run(_endIfDone);
   }
 }
 

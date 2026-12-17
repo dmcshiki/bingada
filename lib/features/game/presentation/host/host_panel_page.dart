@@ -572,6 +572,8 @@ class _RaffleBox extends StatelessWidget {
       RaffleKind.released when raffle.releasedBy != null =>
         '${playerName(players, raffle.releasedBy!)} abriu mão deste prêmio',
       RaffleKind.released => 'Ninguém ficou com este prêmio',
+      RaffleKind.finalDraw =>
+        'Sorteio final: entre todos, e quem for sorteado fica com ele',
     };
     final names = [for (final u in raffle.candidates) playerName(players, u)]
         .join(', ');

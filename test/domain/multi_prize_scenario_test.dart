@@ -112,10 +112,10 @@ void main() {
         );
         await s.settle();
         expect(s.held(w), {const PrizeId('p1'), const PrizeId('p2')});
-        // Y only tied on Vertical, never won the azarão: it is not handed
-        // to Y (report 1.1). The azarão is drawn again among everyone.
-        expect(s.held(y), isNot(contains(const PrizeId('u1'))));
-        expect(s.game.raffle?.prizeId, const PrizeId('u1'));
+        // Rule of 2026-12-17: the prize the winner let go goes to whoever
+        // bingoed with them and has room (Y), not to the final draw.
+        expect(s.held(y), {const PrizeId('u1')});
+        expect(s.game.finalRaffle, isEmpty);
       } else {
         seen.add('y');
         expect(s.held(w), {const PrizeId('u1'), const PrizeId('p1')});
@@ -126,9 +126,9 @@ void main() {
     expect(seen, {'w', 'y'});
   });
 
-  test('alone over the limit, room rule "raffle": the prize given up is '
-      'drawn among everyone still under the limit', () async {
-    final s = await _Scenario.start(others, overLimit: OverLimitRule.raffle);
+  test('alone over the limit: the prize given up leaves the game and waits '
+      'for the final draw', () async {
+    final s = await _Scenario.start(others);
     final (w, _) = await s.underdogTieAndRaffle();
     await s.winHorizontal(w);
     final cw = await s.winVerticalAlone(w);
@@ -141,40 +141,14 @@ void main() {
     );
     await s.settle();
     expect(s.held(w), {const PrizeId('u1'), const PrizeId('p2')});
-    final r = s.game.raffle!;
-    expect(r.kind, RaffleKind.released);
-    expect(r.prizeId, const PrizeId('p1'));
-    expect(r.releasedBy, w);
-    expect(r.candidates, isNot(contains(w)));
-    expect(r.candidates, hasLength(4));
-    expect(s.host.drawBlockedReason, contains('sorteio'));
-
-    expect(await s.host.runRaffle(), isTrue);
-    await s.settle();
-    final winner = s.game.raffle!.winner!;
-    expect(r.candidates, contains(winner));
-    expect(s.held(winner), contains(const PrizeId('p1')));
-    expect(s.host.drawBlockedReason, isNull);
-    s.dispose();
-  });
-
-  test('alone over the limit, room rule "back to game": the prize given up '
-      'is open again', () async {
-    final s = await _Scenario.start(others);
-    final (w, _) = await s.underdogTieAndRaffle();
-    await s.winHorizontal(w);
-    final cw = await s.winVerticalAlone(w);
-    await s.repo.chooseClaim(
-      s.id,
-      cw.id,
-      null,
-      releasePrizeId: const PrizeId('p2'),
+    expect(s.game.finalRaffle, [const PrizeId('p1')]);
+    expect(s.game.isWon(const PrizeId('p1')), isFalse);
+    // Out of play: nobody can BINGO it now; no draw until the end.
+    expect(
+      s.game.openPrizes.map((p) => p.id),
+      isNot(contains(const PrizeId('p1'))),
     );
-    await s.settle();
-    expect(s.held(w), {const PrizeId('u1'), const PrizeId('p1')});
-    expect(s.game.raffle, isNull);
-    expect(s.game.isWon(const PrizeId('p2')), isFalse);
-    expect(s.game.openPrizes.map((p) => p.id), contains(const PrizeId('p2')));
+    expect(s.game.raffle?.kind, isNot(RaffleKind.finalDraw));
     s.dispose();
   });
 
@@ -244,18 +218,15 @@ final class _Scenario {
   static Future<_Scenario> start(
     List<String> uids, {
     String seed = drawSeed,
-    OverLimitRule overLimit = OverLimitRule.backToGame,
   }) async {
     final repo = LocalGameRepository(KeyValueStore.memory());
     final secrets = _Secrets(seed);
     const seq = DrawSequence();
     const tie = TieBreaker();
     const underdog = UnderdogCalculator();
-    final draft = makeGame(policy: const PrizePolicy(maxPerPlayer: 2)).copyWith(
-      hostUid: const UserId('host'),
-      drawCommit: seq.commitOf(seed),
-      settings: GameSettings(overLimit: overLimit),
-    );
+    final draft = makeGame(
+      policy: const PrizePolicy(maxPerPlayer: 2),
+    ).copyWith(hostUid: const UserId('host'), drawCommit: seq.commitOf(seed));
     final g = await repo.createGame(draft);
     final cards = <UserId, BingoCard>{};
     for (final u in uids) {

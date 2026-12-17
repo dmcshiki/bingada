@@ -216,6 +216,8 @@ class PlayerGameController extends GameWatchController {
               '${_first(r.releasedBy!)} abriu mão de ${prize?.label ?? 'um prêmio'}',
             RaffleKind.released =>
               '${prize?.label ?? 'Um prêmio'} vai a sorteio',
+            RaffleKind.finalDraw =>
+              'Sorteio final: ${prize?.label ?? 'um prêmio'}',
           },
           body: r.candidates.contains(me)
               ? 'Você está no sorteio com $among. O host vai sortear agora.'

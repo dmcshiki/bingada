@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tokingo/core/types/ids.dart';
 import 'package:tokingo/features/game/domain/entities/claim.dart';
 import 'package:tokingo/features/game/domain/entities/game.dart';
+import 'package:tokingo/features/game/domain/entities/prize.dart';
 import 'package:tokingo/features/game/domain/services/services.dart';
 
 import 'fixtures.dart';
@@ -168,5 +169,42 @@ void main() {
     final claim = makeClaim(drawIndex: 40, verdict: ClaimVerdict.valid);
     final r = audit.audit(game: finished(), cards: cards, claims: [claim]);
     expect(r.firstWhere((c) => c.title.startsWith('Pedidos')).ok, isFalse);
+  });
+
+  group('prize limit and the final draw', () {
+    String limitResult(List<Winner> winners, {List<PrizeId> list = const []}) =>
+        audit
+            .audit(
+              game: finished().copyWith(
+                winners: winners,
+                prizePolicy: const PrizePolicy(),
+                finalRaffle: list,
+              ),
+              cards: cards,
+              claims: const [],
+            )
+            .firstWhere((c) => c.title.startsWith('Limite'))
+            .result;
+
+    Winner w(String p, String u, {bool raffled = false}) => Winner(
+      prizeId: PrizeId(p),
+      uid: UserId(u),
+      drawIndex: 10,
+      raffled: raffled,
+    );
+
+    test('a prize won in the final draw does not count', () {
+      expect(
+        limitResult(
+          [w('p1', 'alice'), w('p2', 'bob'), w('p3', 'alice', raffled: true)],
+          list: const [PrizeId('p3')],
+        ),
+        '2/2',
+      );
+    });
+
+    test('over the limit without the final draw fails', () {
+      expect(limitResult([w('p1', 'alice'), w('p3', 'alice')]), '0/1');
+    });
   });
 }

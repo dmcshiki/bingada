@@ -568,7 +568,7 @@ class _StreamOverlayView extends StatelessWidget {
       drawIndex: game.draws.length,
       headline: raffle.kind == RaffleKind.underdogTie
           ? 'EMPATE NO AZARÃO · SAÍRAM NO MESMO NÚMERO'
-          : 'SORTEIO · '
+          : '${raffle.kind == RaffleKind.finalDraw ? 'SORTEIO FINAL' : 'SORTEIO'} · '
                 '${game.prizeById(raffle.prizeId)?.label.toUpperCase() ?? ''}',
     ),
     ChoiceOverlay(:final claim, :final offered, :final swapped) => _OneOverlay(

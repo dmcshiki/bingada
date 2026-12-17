@@ -370,36 +370,15 @@ class _LimitCard extends StatelessWidget {
           if (c.maxPerPlayer != null) ...[
             const SizedBox(height: 14),
             Text(
-              'Se alguém ganhar além do limite, escolhe com quais fica e o '
-              'prêmio que sobrar…',
+              'Se alguém ganhar além do limite, escolhe com quais fica. O '
+              'prêmio que sobrar sai do jogo e vai para o sorteio final, '
+              'entre todos os jogadores (quem for sorteado fica com ele).',
               style: bold12,
-            ),
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                Expanded(
-                  child: ChoiceChipButton(
-                    label: 'volta para o jogo',
-                    selected: c.overLimit == OverLimitRule.backToGame,
-                    radius: 14,
-                    onTap: () => c.setOverLimit(OverLimitRule.backToGame),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: ChoiceChipButton(
-                    label: 'é sorteado entre os outros',
-                    selected: c.overLimit == OverLimitRule.raffle,
-                    radius: 14,
-                    onTap: () => c.setOverLimit(OverLimitRule.raffle),
-                  ),
-                ),
-              ],
             ),
             const SizedBox(height: 4),
             Text(
               'Se outras pessoas bingaram junto, o prêmio vai para elas '
-              '(sorteado na tela se forem várias). O azarão é sempre sorteado.',
+              '(sorteado na tela se forem várias).',
               style: AppText.body(12, height: 1.4),
             ),
           ],

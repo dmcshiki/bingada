@@ -980,7 +980,7 @@ as int,
 mixin _$GameSettings {
 
  bool get hostPlays; bool get showFailsOnStream; TieBreakRule get tieBreak;/// Tie-break of the underdog prize. Null (old games) = same as [tieBreak].
- TieBreakRule? get underdogTieBreak; ClaimPenaltyPolicy get claimPenalty; OverLimitRule get overLimit;
+ TieBreakRule? get underdogTieBreak; ClaimPenaltyPolicy get claimPenalty;
 /// Create a copy of GameSettings
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -992,20 +992,20 @@ $GameSettingsCopyWith<GameSettings> get copyWith => _$GameSettingsCopyWithImpl<G
 @override
 bool operator ==(Object other) {
   final _this = this as GameSettings;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is GameSettings&&(identical(other.hostPlays, _this.hostPlays) || other.hostPlays == _this.hostPlays)&&(identical(other.showFailsOnStream, _this.showFailsOnStream) || other.showFailsOnStream == _this.showFailsOnStream)&&(identical(other.tieBreak, _this.tieBreak) || other.tieBreak == _this.tieBreak)&&(identical(other.underdogTieBreak, _this.underdogTieBreak) || other.underdogTieBreak == _this.underdogTieBreak)&&(identical(other.claimPenalty, _this.claimPenalty) || other.claimPenalty == _this.claimPenalty)&&(identical(other.overLimit, _this.overLimit) || other.overLimit == _this.overLimit));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is GameSettings&&(identical(other.hostPlays, _this.hostPlays) || other.hostPlays == _this.hostPlays)&&(identical(other.showFailsOnStream, _this.showFailsOnStream) || other.showFailsOnStream == _this.showFailsOnStream)&&(identical(other.tieBreak, _this.tieBreak) || other.tieBreak == _this.tieBreak)&&(identical(other.underdogTieBreak, _this.underdogTieBreak) || other.underdogTieBreak == _this.underdogTieBreak)&&(identical(other.claimPenalty, _this.claimPenalty) || other.claimPenalty == _this.claimPenalty));
 }
 
 
 @override
 int get hashCode {
   final _this = this as GameSettings;
-  return Object.hash(runtimeType,_this.hostPlays,_this.showFailsOnStream,_this.tieBreak,_this.underdogTieBreak,_this.claimPenalty,_this.overLimit);
+  return Object.hash(runtimeType,_this.hostPlays,_this.showFailsOnStream,_this.tieBreak,_this.underdogTieBreak,_this.claimPenalty);
 }
 
 @override
 String toString() {
   final _this = this as GameSettings;
-  return 'GameSettings(hostPlays: ${_this.hostPlays}, showFailsOnStream: ${_this.showFailsOnStream}, tieBreak: ${_this.tieBreak}, underdogTieBreak: ${_this.underdogTieBreak}, claimPenalty: ${_this.claimPenalty}, overLimit: ${_this.overLimit})';
+  return 'GameSettings(hostPlays: ${_this.hostPlays}, showFailsOnStream: ${_this.showFailsOnStream}, tieBreak: ${_this.tieBreak}, underdogTieBreak: ${_this.underdogTieBreak}, claimPenalty: ${_this.claimPenalty})';
 }
 
 
@@ -1016,7 +1016,7 @@ abstract mixin class $GameSettingsCopyWith<$Res>  {
   factory $GameSettingsCopyWith(GameSettings value, $Res Function(GameSettings) _then) = _$GameSettingsCopyWithImpl;
 @useResult
 $Res call({
- bool hostPlays, bool showFailsOnStream, TieBreakRule tieBreak, TieBreakRule? underdogTieBreak, ClaimPenaltyPolicy claimPenalty, OverLimitRule overLimit
+ bool hostPlays, bool showFailsOnStream, TieBreakRule tieBreak, TieBreakRule? underdogTieBreak, ClaimPenaltyPolicy claimPenalty
 });
 
 
@@ -1033,15 +1033,14 @@ class _$GameSettingsCopyWithImpl<$Res>
 
 /// Create a copy of GameSettings
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? hostPlays = null,Object? showFailsOnStream = null,Object? tieBreak = null,Object? underdogTieBreak = freezed,Object? claimPenalty = null,Object? overLimit = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? hostPlays = null,Object? showFailsOnStream = null,Object? tieBreak = null,Object? underdogTieBreak = freezed,Object? claimPenalty = null,}) {
   return _then(GameSettings(
 hostPlays: null == hostPlays ? _self.hostPlays : hostPlays // ignore: cast_nullable_to_non_nullable
 as bool,showFailsOnStream: null == showFailsOnStream ? _self.showFailsOnStream : showFailsOnStream // ignore: cast_nullable_to_non_nullable
 as bool,tieBreak: null == tieBreak ? _self.tieBreak : tieBreak // ignore: cast_nullable_to_non_nullable
 as TieBreakRule,underdogTieBreak: freezed == underdogTieBreak ? _self.underdogTieBreak : underdogTieBreak // ignore: cast_nullable_to_non_nullable
 as TieBreakRule?,claimPenalty: null == claimPenalty ? _self.claimPenalty : claimPenalty // ignore: cast_nullable_to_non_nullable
-as ClaimPenaltyPolicy,overLimit: null == overLimit ? _self.overLimit : overLimit // ignore: cast_nullable_to_non_nullable
-as OverLimitRule,
+as ClaimPenaltyPolicy,
   ));
 }
 /// Create a copy of GameSettings
@@ -1135,10 +1134,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool hostPlays,  bool showFailsOnStream,  TieBreakRule tieBreak,  TieBreakRule? underdogTieBreak,  ClaimPenaltyPolicy claimPenalty,  OverLimitRule overLimit)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool hostPlays,  bool showFailsOnStream,  TieBreakRule tieBreak,  TieBreakRule? underdogTieBreak,  ClaimPenaltyPolicy claimPenalty)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _GameSettings() when $default != null:
-return $default(_that.hostPlays,_that.showFailsOnStream,_that.tieBreak,_that.underdogTieBreak,_that.claimPenalty,_that.overLimit);case _:
+return $default(_that.hostPlays,_that.showFailsOnStream,_that.tieBreak,_that.underdogTieBreak,_that.claimPenalty);case _:
   return orElse();
 
 }
@@ -1156,10 +1155,10 @@ return $default(_that.hostPlays,_that.showFailsOnStream,_that.tieBreak,_that.und
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool hostPlays,  bool showFailsOnStream,  TieBreakRule tieBreak,  TieBreakRule? underdogTieBreak,  ClaimPenaltyPolicy claimPenalty,  OverLimitRule overLimit)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool hostPlays,  bool showFailsOnStream,  TieBreakRule tieBreak,  TieBreakRule? underdogTieBreak,  ClaimPenaltyPolicy claimPenalty)  $default,) {final _that = this;
 switch (_that) {
 case _GameSettings():
-return $default(_that.hostPlays,_that.showFailsOnStream,_that.tieBreak,_that.underdogTieBreak,_that.claimPenalty,_that.overLimit);case _:
+return $default(_that.hostPlays,_that.showFailsOnStream,_that.tieBreak,_that.underdogTieBreak,_that.claimPenalty);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1176,10 +1175,10 @@ return $default(_that.hostPlays,_that.showFailsOnStream,_that.tieBreak,_that.und
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool hostPlays,  bool showFailsOnStream,  TieBreakRule tieBreak,  TieBreakRule? underdogTieBreak,  ClaimPenaltyPolicy claimPenalty,  OverLimitRule overLimit)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool hostPlays,  bool showFailsOnStream,  TieBreakRule tieBreak,  TieBreakRule? underdogTieBreak,  ClaimPenaltyPolicy claimPenalty)?  $default,) {final _that = this;
 switch (_that) {
 case _GameSettings() when $default != null:
-return $default(_that.hostPlays,_that.showFailsOnStream,_that.tieBreak,_that.underdogTieBreak,_that.claimPenalty,_that.overLimit);case _:
+return $default(_that.hostPlays,_that.showFailsOnStream,_that.tieBreak,_that.underdogTieBreak,_that.claimPenalty);case _:
   return null;
 
 }
@@ -1191,7 +1190,7 @@ return $default(_that.hostPlays,_that.showFailsOnStream,_that.tieBreak,_that.und
 
 
 class _GameSettings implements GameSettings {
-  const _GameSettings({this.hostPlays = true, this.showFailsOnStream = true, this.tieBreak = TieBreakRule.draw, this.underdogTieBreak, this.claimPenalty = const ClaimPenaltyPolicy.none(), this.overLimit = OverLimitRule.backToGame});
+  const _GameSettings({this.hostPlays = true, this.showFailsOnStream = true, this.tieBreak = TieBreakRule.draw, this.underdogTieBreak, this.claimPenalty = const ClaimPenaltyPolicy.none()});
   
 
 @override@JsonKey() final  bool hostPlays;
@@ -1200,7 +1199,6 @@ class _GameSettings implements GameSettings {
 /// Tie-break of the underdog prize. Null (old games) = same as [tieBreak].
 @override final  TieBreakRule? underdogTieBreak;
 @override@JsonKey() final  ClaimPenaltyPolicy claimPenalty;
-@override@JsonKey() final  OverLimitRule overLimit;
 
 /// Create a copy of GameSettings
 /// with the given fields replaced by the non-null parameter values.
@@ -1212,18 +1210,18 @@ _$GameSettingsCopyWith<_GameSettings> get copyWith => __$GameSettingsCopyWithImp
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _GameSettings&&(identical(other.hostPlays, hostPlays) || other.hostPlays == hostPlays)&&(identical(other.showFailsOnStream, showFailsOnStream) || other.showFailsOnStream == showFailsOnStream)&&(identical(other.tieBreak, tieBreak) || other.tieBreak == tieBreak)&&(identical(other.underdogTieBreak, underdogTieBreak) || other.underdogTieBreak == underdogTieBreak)&&(identical(other.claimPenalty, claimPenalty) || other.claimPenalty == claimPenalty)&&(identical(other.overLimit, overLimit) || other.overLimit == overLimit));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _GameSettings&&(identical(other.hostPlays, hostPlays) || other.hostPlays == hostPlays)&&(identical(other.showFailsOnStream, showFailsOnStream) || other.showFailsOnStream == showFailsOnStream)&&(identical(other.tieBreak, tieBreak) || other.tieBreak == tieBreak)&&(identical(other.underdogTieBreak, underdogTieBreak) || other.underdogTieBreak == underdogTieBreak)&&(identical(other.claimPenalty, claimPenalty) || other.claimPenalty == claimPenalty));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,hostPlays,showFailsOnStream,tieBreak,underdogTieBreak,claimPenalty,overLimit);
+    return Object.hash(runtimeType,hostPlays,showFailsOnStream,tieBreak,underdogTieBreak,claimPenalty);
 }
 
 @override
 String toString() {
-    return 'GameSettings(hostPlays: $hostPlays, showFailsOnStream: $showFailsOnStream, tieBreak: $tieBreak, underdogTieBreak: $underdogTieBreak, claimPenalty: $claimPenalty, overLimit: $overLimit)';
+    return 'GameSettings(hostPlays: $hostPlays, showFailsOnStream: $showFailsOnStream, tieBreak: $tieBreak, underdogTieBreak: $underdogTieBreak, claimPenalty: $claimPenalty)';
 }
 
 
@@ -1234,7 +1232,7 @@ abstract mixin class _$GameSettingsCopyWith<$Res> implements $GameSettingsCopyWi
   factory _$GameSettingsCopyWith(_GameSettings value, $Res Function(_GameSettings) _then) = __$GameSettingsCopyWithImpl;
 @override @useResult
 $Res call({
- bool hostPlays, bool showFailsOnStream, TieBreakRule tieBreak, TieBreakRule? underdogTieBreak, ClaimPenaltyPolicy claimPenalty, OverLimitRule overLimit
+ bool hostPlays, bool showFailsOnStream, TieBreakRule tieBreak, TieBreakRule? underdogTieBreak, ClaimPenaltyPolicy claimPenalty
 });
 
 
@@ -1251,15 +1249,14 @@ class __$GameSettingsCopyWithImpl<$Res>
 
 /// Create a copy of GameSettings
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? hostPlays = null,Object? showFailsOnStream = null,Object? tieBreak = null,Object? underdogTieBreak = freezed,Object? claimPenalty = null,Object? overLimit = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? hostPlays = null,Object? showFailsOnStream = null,Object? tieBreak = null,Object? underdogTieBreak = freezed,Object? claimPenalty = null,}) {
   return _then(_GameSettings(
 hostPlays: null == hostPlays ? _self.hostPlays : hostPlays // ignore: cast_nullable_to_non_nullable
 as bool,showFailsOnStream: null == showFailsOnStream ? _self.showFailsOnStream : showFailsOnStream // ignore: cast_nullable_to_non_nullable
 as bool,tieBreak: null == tieBreak ? _self.tieBreak : tieBreak // ignore: cast_nullable_to_non_nullable
 as TieBreakRule,underdogTieBreak: freezed == underdogTieBreak ? _self.underdogTieBreak : underdogTieBreak // ignore: cast_nullable_to_non_nullable
 as TieBreakRule?,claimPenalty: null == claimPenalty ? _self.claimPenalty : claimPenalty // ignore: cast_nullable_to_non_nullable
-as ClaimPenaltyPolicy,overLimit: null == overLimit ? _self.overLimit : overLimit // ignore: cast_nullable_to_non_nullable
-as OverLimitRule,
+as ClaimPenaltyPolicy,
   ));
 }
 
@@ -1563,7 +1560,9 @@ mixin _$Game {
  String? get drawSeed; int get playerCount; int get maxPlayers; int get currentPrizeIndex; List<ItemId> get draws; List<Winner> get winners; DateTime get createdAt; DateTime? get startedAt; DateTime? get endedAt;/// Last host/player action (draw, claim, confirmation). Drives the
 /// automatic end after [idleLimit] without activity.
  DateTime? get lastActivityAt;/// Draw in progress or just decided (see [Raffle]).
- Raffle? get raffle;
+ Raffle? get raffle;/// Prizes a winner gave up (over the limit) with nobody tied to take
+/// them: out of play, drawn among every player at the end of the game.
+ List<PrizeId> get finalRaffle;
 /// Create a copy of Game
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -1575,20 +1574,20 @@ $GameCopyWith<Game> get copyWith => _$GameCopyWithImpl<Game>(this as Game, _$ide
 @override
 bool operator ==(Object other) {
   final _this = this as Game;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Game&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.roomCode, _this.roomCode) || other.roomCode == _this.roomCode)&&(identical(other.hostUid, _this.hostUid) || other.hostUid == _this.hostUid)&&(identical(other.eventName, _this.eventName) || other.eventName == _this.eventName)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.access, _this.access) || other.access == _this.access)&&(identical(other.template, _this.template) || other.template == _this.template)&&const DeepCollectionEquality().equals(other.prizes, _this.prizes)&&const DeepCollectionEquality().equals(other.endOfGamePrizes, _this.endOfGamePrizes)&&(identical(other.prizePolicy, _this.prizePolicy) || other.prizePolicy == _this.prizePolicy)&&(identical(other.settings, _this.settings) || other.settings == _this.settings)&&(identical(other.salt, _this.salt) || other.salt == _this.salt)&&(identical(other.drawCommit, _this.drawCommit) || other.drawCommit == _this.drawCommit)&&(identical(other.cardsHash, _this.cardsHash) || other.cardsHash == _this.cardsHash)&&(identical(other.drawSeed, _this.drawSeed) || other.drawSeed == _this.drawSeed)&&(identical(other.playerCount, _this.playerCount) || other.playerCount == _this.playerCount)&&(identical(other.maxPlayers, _this.maxPlayers) || other.maxPlayers == _this.maxPlayers)&&(identical(other.currentPrizeIndex, _this.currentPrizeIndex) || other.currentPrizeIndex == _this.currentPrizeIndex)&&const DeepCollectionEquality().equals(other.draws, _this.draws)&&const DeepCollectionEquality().equals(other.winners, _this.winners)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.startedAt, _this.startedAt) || other.startedAt == _this.startedAt)&&(identical(other.endedAt, _this.endedAt) || other.endedAt == _this.endedAt)&&(identical(other.lastActivityAt, _this.lastActivityAt) || other.lastActivityAt == _this.lastActivityAt)&&(identical(other.raffle, _this.raffle) || other.raffle == _this.raffle));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Game&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.roomCode, _this.roomCode) || other.roomCode == _this.roomCode)&&(identical(other.hostUid, _this.hostUid) || other.hostUid == _this.hostUid)&&(identical(other.eventName, _this.eventName) || other.eventName == _this.eventName)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.access, _this.access) || other.access == _this.access)&&(identical(other.template, _this.template) || other.template == _this.template)&&const DeepCollectionEquality().equals(other.prizes, _this.prizes)&&const DeepCollectionEquality().equals(other.endOfGamePrizes, _this.endOfGamePrizes)&&(identical(other.prizePolicy, _this.prizePolicy) || other.prizePolicy == _this.prizePolicy)&&(identical(other.settings, _this.settings) || other.settings == _this.settings)&&(identical(other.salt, _this.salt) || other.salt == _this.salt)&&(identical(other.drawCommit, _this.drawCommit) || other.drawCommit == _this.drawCommit)&&(identical(other.cardsHash, _this.cardsHash) || other.cardsHash == _this.cardsHash)&&(identical(other.drawSeed, _this.drawSeed) || other.drawSeed == _this.drawSeed)&&(identical(other.playerCount, _this.playerCount) || other.playerCount == _this.playerCount)&&(identical(other.maxPlayers, _this.maxPlayers) || other.maxPlayers == _this.maxPlayers)&&(identical(other.currentPrizeIndex, _this.currentPrizeIndex) || other.currentPrizeIndex == _this.currentPrizeIndex)&&const DeepCollectionEquality().equals(other.draws, _this.draws)&&const DeepCollectionEquality().equals(other.winners, _this.winners)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.startedAt, _this.startedAt) || other.startedAt == _this.startedAt)&&(identical(other.endedAt, _this.endedAt) || other.endedAt == _this.endedAt)&&(identical(other.lastActivityAt, _this.lastActivityAt) || other.lastActivityAt == _this.lastActivityAt)&&(identical(other.raffle, _this.raffle) || other.raffle == _this.raffle)&&const DeepCollectionEquality().equals(other.finalRaffle, _this.finalRaffle));
 }
 
 
 @override
 int get hashCode {
   final _this = this as Game;
-  return Object.hashAll([runtimeType,_this.id,_this.roomCode,_this.hostUid,_this.eventName,_this.status,_this.access,_this.template,const DeepCollectionEquality().hash(_this.prizes),const DeepCollectionEquality().hash(_this.endOfGamePrizes),_this.prizePolicy,_this.settings,_this.salt,_this.drawCommit,_this.cardsHash,_this.drawSeed,_this.playerCount,_this.maxPlayers,_this.currentPrizeIndex,const DeepCollectionEquality().hash(_this.draws),const DeepCollectionEquality().hash(_this.winners),_this.createdAt,_this.startedAt,_this.endedAt,_this.lastActivityAt,_this.raffle]);
+  return Object.hashAll([runtimeType,_this.id,_this.roomCode,_this.hostUid,_this.eventName,_this.status,_this.access,_this.template,const DeepCollectionEquality().hash(_this.prizes),const DeepCollectionEquality().hash(_this.endOfGamePrizes),_this.prizePolicy,_this.settings,_this.salt,_this.drawCommit,_this.cardsHash,_this.drawSeed,_this.playerCount,_this.maxPlayers,_this.currentPrizeIndex,const DeepCollectionEquality().hash(_this.draws),const DeepCollectionEquality().hash(_this.winners),_this.createdAt,_this.startedAt,_this.endedAt,_this.lastActivityAt,_this.raffle,const DeepCollectionEquality().hash(_this.finalRaffle)]);
 }
 
 @override
 String toString() {
   final _this = this as Game;
-  return 'Game(id: ${_this.id}, roomCode: ${_this.roomCode}, hostUid: ${_this.hostUid}, eventName: ${_this.eventName}, status: ${_this.status}, access: ${_this.access}, template: ${_this.template}, prizes: ${_this.prizes}, endOfGamePrizes: ${_this.endOfGamePrizes}, prizePolicy: ${_this.prizePolicy}, settings: ${_this.settings}, salt: ${_this.salt}, drawCommit: ${_this.drawCommit}, cardsHash: ${_this.cardsHash}, drawSeed: ${_this.drawSeed}, playerCount: ${_this.playerCount}, maxPlayers: ${_this.maxPlayers}, currentPrizeIndex: ${_this.currentPrizeIndex}, draws: ${_this.draws}, winners: ${_this.winners}, createdAt: ${_this.createdAt}, startedAt: ${_this.startedAt}, endedAt: ${_this.endedAt}, lastActivityAt: ${_this.lastActivityAt}, raffle: ${_this.raffle})';
+  return 'Game(id: ${_this.id}, roomCode: ${_this.roomCode}, hostUid: ${_this.hostUid}, eventName: ${_this.eventName}, status: ${_this.status}, access: ${_this.access}, template: ${_this.template}, prizes: ${_this.prizes}, endOfGamePrizes: ${_this.endOfGamePrizes}, prizePolicy: ${_this.prizePolicy}, settings: ${_this.settings}, salt: ${_this.salt}, drawCommit: ${_this.drawCommit}, cardsHash: ${_this.cardsHash}, drawSeed: ${_this.drawSeed}, playerCount: ${_this.playerCount}, maxPlayers: ${_this.maxPlayers}, currentPrizeIndex: ${_this.currentPrizeIndex}, draws: ${_this.draws}, winners: ${_this.winners}, createdAt: ${_this.createdAt}, startedAt: ${_this.startedAt}, endedAt: ${_this.endedAt}, lastActivityAt: ${_this.lastActivityAt}, raffle: ${_this.raffle}, finalRaffle: ${_this.finalRaffle})';
 }
 
 
@@ -1599,7 +1598,7 @@ abstract mixin class $GameCopyWith<$Res>  {
   factory $GameCopyWith(Game value, $Res Function(Game) _then) = _$GameCopyWithImpl;
 @useResult
 $Res call({
- GameId id, RoomCode roomCode, UserId hostUid, String eventName, GameStatus status, AccessPolicy access, CardTemplate template, List<Prize> prizes, List<Prize> endOfGamePrizes, PrizePolicy prizePolicy, GameSettings settings, String salt, String drawCommit, String? cardsHash, String? drawSeed, int playerCount, int maxPlayers, int currentPrizeIndex, List<ItemId> draws, List<Winner> winners, DateTime createdAt, DateTime? startedAt, DateTime? endedAt, DateTime? lastActivityAt, Raffle? raffle
+ GameId id, RoomCode roomCode, UserId hostUid, String eventName, GameStatus status, AccessPolicy access, CardTemplate template, List<Prize> prizes, List<Prize> endOfGamePrizes, PrizePolicy prizePolicy, GameSettings settings, String salt, String drawCommit, String? cardsHash, String? drawSeed, int playerCount, int maxPlayers, int currentPrizeIndex, List<ItemId> draws, List<Winner> winners, DateTime createdAt, DateTime? startedAt, DateTime? endedAt, DateTime? lastActivityAt, Raffle? raffle, List<PrizeId> finalRaffle
 });
 
 
@@ -1616,7 +1615,7 @@ class _$GameCopyWithImpl<$Res>
 
 /// Create a copy of Game
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? roomCode = null,Object? hostUid = null,Object? eventName = null,Object? status = null,Object? access = null,Object? template = null,Object? prizes = null,Object? endOfGamePrizes = null,Object? prizePolicy = null,Object? settings = null,Object? salt = null,Object? drawCommit = null,Object? cardsHash = freezed,Object? drawSeed = freezed,Object? playerCount = null,Object? maxPlayers = null,Object? currentPrizeIndex = null,Object? draws = null,Object? winners = null,Object? createdAt = null,Object? startedAt = freezed,Object? endedAt = freezed,Object? lastActivityAt = freezed,Object? raffle = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? roomCode = null,Object? hostUid = null,Object? eventName = null,Object? status = null,Object? access = null,Object? template = null,Object? prizes = null,Object? endOfGamePrizes = null,Object? prizePolicy = null,Object? settings = null,Object? salt = null,Object? drawCommit = null,Object? cardsHash = freezed,Object? drawSeed = freezed,Object? playerCount = null,Object? maxPlayers = null,Object? currentPrizeIndex = null,Object? draws = null,Object? winners = null,Object? createdAt = null,Object? startedAt = freezed,Object? endedAt = freezed,Object? lastActivityAt = freezed,Object? raffle = freezed,Object? finalRaffle = null,}) {
   return _then(Game(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as GameId,roomCode: null == roomCode ? _self.roomCode : roomCode // ignore: cast_nullable_to_non_nullable
@@ -1643,7 +1642,8 @@ as DateTime,startedAt: freezed == startedAt ? _self.startedAt : startedAt // ign
 as DateTime?,endedAt: freezed == endedAt ? _self.endedAt : endedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,lastActivityAt: freezed == lastActivityAt ? _self.lastActivityAt : lastActivityAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,raffle: freezed == raffle ? _self.raffle : raffle // ignore: cast_nullable_to_non_nullable
-as Raffle?,
+as Raffle?,finalRaffle: null == finalRaffle ? _self.finalRaffle : finalRaffle // ignore: cast_nullable_to_non_nullable
+as List<PrizeId>,
   ));
 }
 /// Create a copy of Game
@@ -1776,10 +1776,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( GameId id,  RoomCode roomCode,  UserId hostUid,  String eventName,  GameStatus status,  AccessPolicy access,  CardTemplate template,  List<Prize> prizes,  List<Prize> endOfGamePrizes,  PrizePolicy prizePolicy,  GameSettings settings,  String salt,  String drawCommit,  String? cardsHash,  String? drawSeed,  int playerCount,  int maxPlayers,  int currentPrizeIndex,  List<ItemId> draws,  List<Winner> winners,  DateTime createdAt,  DateTime? startedAt,  DateTime? endedAt,  DateTime? lastActivityAt,  Raffle? raffle)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( GameId id,  RoomCode roomCode,  UserId hostUid,  String eventName,  GameStatus status,  AccessPolicy access,  CardTemplate template,  List<Prize> prizes,  List<Prize> endOfGamePrizes,  PrizePolicy prizePolicy,  GameSettings settings,  String salt,  String drawCommit,  String? cardsHash,  String? drawSeed,  int playerCount,  int maxPlayers,  int currentPrizeIndex,  List<ItemId> draws,  List<Winner> winners,  DateTime createdAt,  DateTime? startedAt,  DateTime? endedAt,  DateTime? lastActivityAt,  Raffle? raffle,  List<PrizeId> finalRaffle)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Game() when $default != null:
-return $default(_that.id,_that.roomCode,_that.hostUid,_that.eventName,_that.status,_that.access,_that.template,_that.prizes,_that.endOfGamePrizes,_that.prizePolicy,_that.settings,_that.salt,_that.drawCommit,_that.cardsHash,_that.drawSeed,_that.playerCount,_that.maxPlayers,_that.currentPrizeIndex,_that.draws,_that.winners,_that.createdAt,_that.startedAt,_that.endedAt,_that.lastActivityAt,_that.raffle);case _:
+return $default(_that.id,_that.roomCode,_that.hostUid,_that.eventName,_that.status,_that.access,_that.template,_that.prizes,_that.endOfGamePrizes,_that.prizePolicy,_that.settings,_that.salt,_that.drawCommit,_that.cardsHash,_that.drawSeed,_that.playerCount,_that.maxPlayers,_that.currentPrizeIndex,_that.draws,_that.winners,_that.createdAt,_that.startedAt,_that.endedAt,_that.lastActivityAt,_that.raffle,_that.finalRaffle);case _:
   return orElse();
 
 }
@@ -1797,10 +1797,10 @@ return $default(_that.id,_that.roomCode,_that.hostUid,_that.eventName,_that.stat
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( GameId id,  RoomCode roomCode,  UserId hostUid,  String eventName,  GameStatus status,  AccessPolicy access,  CardTemplate template,  List<Prize> prizes,  List<Prize> endOfGamePrizes,  PrizePolicy prizePolicy,  GameSettings settings,  String salt,  String drawCommit,  String? cardsHash,  String? drawSeed,  int playerCount,  int maxPlayers,  int currentPrizeIndex,  List<ItemId> draws,  List<Winner> winners,  DateTime createdAt,  DateTime? startedAt,  DateTime? endedAt,  DateTime? lastActivityAt,  Raffle? raffle)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( GameId id,  RoomCode roomCode,  UserId hostUid,  String eventName,  GameStatus status,  AccessPolicy access,  CardTemplate template,  List<Prize> prizes,  List<Prize> endOfGamePrizes,  PrizePolicy prizePolicy,  GameSettings settings,  String salt,  String drawCommit,  String? cardsHash,  String? drawSeed,  int playerCount,  int maxPlayers,  int currentPrizeIndex,  List<ItemId> draws,  List<Winner> winners,  DateTime createdAt,  DateTime? startedAt,  DateTime? endedAt,  DateTime? lastActivityAt,  Raffle? raffle,  List<PrizeId> finalRaffle)  $default,) {final _that = this;
 switch (_that) {
 case _Game():
-return $default(_that.id,_that.roomCode,_that.hostUid,_that.eventName,_that.status,_that.access,_that.template,_that.prizes,_that.endOfGamePrizes,_that.prizePolicy,_that.settings,_that.salt,_that.drawCommit,_that.cardsHash,_that.drawSeed,_that.playerCount,_that.maxPlayers,_that.currentPrizeIndex,_that.draws,_that.winners,_that.createdAt,_that.startedAt,_that.endedAt,_that.lastActivityAt,_that.raffle);case _:
+return $default(_that.id,_that.roomCode,_that.hostUid,_that.eventName,_that.status,_that.access,_that.template,_that.prizes,_that.endOfGamePrizes,_that.prizePolicy,_that.settings,_that.salt,_that.drawCommit,_that.cardsHash,_that.drawSeed,_that.playerCount,_that.maxPlayers,_that.currentPrizeIndex,_that.draws,_that.winners,_that.createdAt,_that.startedAt,_that.endedAt,_that.lastActivityAt,_that.raffle,_that.finalRaffle);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -1817,10 +1817,10 @@ return $default(_that.id,_that.roomCode,_that.hostUid,_that.eventName,_that.stat
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( GameId id,  RoomCode roomCode,  UserId hostUid,  String eventName,  GameStatus status,  AccessPolicy access,  CardTemplate template,  List<Prize> prizes,  List<Prize> endOfGamePrizes,  PrizePolicy prizePolicy,  GameSettings settings,  String salt,  String drawCommit,  String? cardsHash,  String? drawSeed,  int playerCount,  int maxPlayers,  int currentPrizeIndex,  List<ItemId> draws,  List<Winner> winners,  DateTime createdAt,  DateTime? startedAt,  DateTime? endedAt,  DateTime? lastActivityAt,  Raffle? raffle)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( GameId id,  RoomCode roomCode,  UserId hostUid,  String eventName,  GameStatus status,  AccessPolicy access,  CardTemplate template,  List<Prize> prizes,  List<Prize> endOfGamePrizes,  PrizePolicy prizePolicy,  GameSettings settings,  String salt,  String drawCommit,  String? cardsHash,  String? drawSeed,  int playerCount,  int maxPlayers,  int currentPrizeIndex,  List<ItemId> draws,  List<Winner> winners,  DateTime createdAt,  DateTime? startedAt,  DateTime? endedAt,  DateTime? lastActivityAt,  Raffle? raffle,  List<PrizeId> finalRaffle)?  $default,) {final _that = this;
 switch (_that) {
 case _Game() when $default != null:
-return $default(_that.id,_that.roomCode,_that.hostUid,_that.eventName,_that.status,_that.access,_that.template,_that.prizes,_that.endOfGamePrizes,_that.prizePolicy,_that.settings,_that.salt,_that.drawCommit,_that.cardsHash,_that.drawSeed,_that.playerCount,_that.maxPlayers,_that.currentPrizeIndex,_that.draws,_that.winners,_that.createdAt,_that.startedAt,_that.endedAt,_that.lastActivityAt,_that.raffle);case _:
+return $default(_that.id,_that.roomCode,_that.hostUid,_that.eventName,_that.status,_that.access,_that.template,_that.prizes,_that.endOfGamePrizes,_that.prizePolicy,_that.settings,_that.salt,_that.drawCommit,_that.cardsHash,_that.drawSeed,_that.playerCount,_that.maxPlayers,_that.currentPrizeIndex,_that.draws,_that.winners,_that.createdAt,_that.startedAt,_that.endedAt,_that.lastActivityAt,_that.raffle,_that.finalRaffle);case _:
   return null;
 
 }
@@ -1832,7 +1832,7 @@ return $default(_that.id,_that.roomCode,_that.hostUid,_that.eventName,_that.stat
 
 
 class _Game extends Game {
-  const _Game({required this.id, required this.roomCode, required this.hostUid, required this.eventName, this.status = GameStatus.lobby, required this.access, required this.template, required  List<Prize> prizes,  List<Prize> endOfGamePrizes = const <Prize>[], this.prizePolicy = const PrizePolicy(), this.settings = const GameSettings(), required this.salt, required this.drawCommit, this.cardsHash, this.drawSeed, this.playerCount = 0, this.maxPlayers = 60, this.currentPrizeIndex = 0,  List<ItemId> draws = const <ItemId>[],  List<Winner> winners = const <Winner>[], required this.createdAt, this.startedAt, this.endedAt, this.lastActivityAt, this.raffle}): _prizes = prizes,_endOfGamePrizes = endOfGamePrizes,_draws = draws,_winners = winners,super._();
+  const _Game({required this.id, required this.roomCode, required this.hostUid, required this.eventName, this.status = GameStatus.lobby, required this.access, required this.template, required  List<Prize> prizes,  List<Prize> endOfGamePrizes = const <Prize>[], this.prizePolicy = const PrizePolicy(), this.settings = const GameSettings(), required this.salt, required this.drawCommit, this.cardsHash, this.drawSeed, this.playerCount = 0, this.maxPlayers = 60, this.currentPrizeIndex = 0,  List<ItemId> draws = const <ItemId>[],  List<Winner> winners = const <Winner>[], required this.createdAt, this.startedAt, this.endedAt, this.lastActivityAt, this.raffle,  List<PrizeId> finalRaffle = const <PrizeId>[]}): _prizes = prizes,_endOfGamePrizes = endOfGamePrizes,_draws = draws,_winners = winners,_finalRaffle = finalRaffle,super._();
   
 
 @override final  GameId id;
@@ -1891,6 +1891,17 @@ class _Game extends Game {
 @override final  DateTime? lastActivityAt;
 /// Draw in progress or just decided (see [Raffle]).
 @override final  Raffle? raffle;
+/// Prizes a winner gave up (over the limit) with nobody tied to take
+/// them: out of play, drawn among every player at the end of the game.
+ final  List<PrizeId> _finalRaffle;
+/// Prizes a winner gave up (over the limit) with nobody tied to take
+/// them: out of play, drawn among every player at the end of the game.
+@override@JsonKey() List<PrizeId> get finalRaffle {
+  if (_finalRaffle is EqualUnmodifiableListView) return _finalRaffle;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_finalRaffle);
+}
+
 
 /// Create a copy of Game
 /// with the given fields replaced by the non-null parameter values.
@@ -1902,18 +1913,18 @@ _$GameCopyWith<_Game> get copyWith => __$GameCopyWithImpl<_Game>(this, _$identit
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Game&&(identical(other.id, id) || other.id == id)&&(identical(other.roomCode, roomCode) || other.roomCode == roomCode)&&(identical(other.hostUid, hostUid) || other.hostUid == hostUid)&&(identical(other.eventName, eventName) || other.eventName == eventName)&&(identical(other.status, status) || other.status == status)&&(identical(other.access, access) || other.access == access)&&(identical(other.template, template) || other.template == template)&&const DeepCollectionEquality().equals(other.prizes, _prizes)&&const DeepCollectionEquality().equals(other.endOfGamePrizes, _endOfGamePrizes)&&(identical(other.prizePolicy, prizePolicy) || other.prizePolicy == prizePolicy)&&(identical(other.settings, settings) || other.settings == settings)&&(identical(other.salt, salt) || other.salt == salt)&&(identical(other.drawCommit, drawCommit) || other.drawCommit == drawCommit)&&(identical(other.cardsHash, cardsHash) || other.cardsHash == cardsHash)&&(identical(other.drawSeed, drawSeed) || other.drawSeed == drawSeed)&&(identical(other.playerCount, playerCount) || other.playerCount == playerCount)&&(identical(other.maxPlayers, maxPlayers) || other.maxPlayers == maxPlayers)&&(identical(other.currentPrizeIndex, currentPrizeIndex) || other.currentPrizeIndex == currentPrizeIndex)&&const DeepCollectionEquality().equals(other.draws, _draws)&&const DeepCollectionEquality().equals(other.winners, _winners)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.startedAt, startedAt) || other.startedAt == startedAt)&&(identical(other.endedAt, endedAt) || other.endedAt == endedAt)&&(identical(other.lastActivityAt, lastActivityAt) || other.lastActivityAt == lastActivityAt)&&(identical(other.raffle, raffle) || other.raffle == raffle));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Game&&(identical(other.id, id) || other.id == id)&&(identical(other.roomCode, roomCode) || other.roomCode == roomCode)&&(identical(other.hostUid, hostUid) || other.hostUid == hostUid)&&(identical(other.eventName, eventName) || other.eventName == eventName)&&(identical(other.status, status) || other.status == status)&&(identical(other.access, access) || other.access == access)&&(identical(other.template, template) || other.template == template)&&const DeepCollectionEquality().equals(other.prizes, _prizes)&&const DeepCollectionEquality().equals(other.endOfGamePrizes, _endOfGamePrizes)&&(identical(other.prizePolicy, prizePolicy) || other.prizePolicy == prizePolicy)&&(identical(other.settings, settings) || other.settings == settings)&&(identical(other.salt, salt) || other.salt == salt)&&(identical(other.drawCommit, drawCommit) || other.drawCommit == drawCommit)&&(identical(other.cardsHash, cardsHash) || other.cardsHash == cardsHash)&&(identical(other.drawSeed, drawSeed) || other.drawSeed == drawSeed)&&(identical(other.playerCount, playerCount) || other.playerCount == playerCount)&&(identical(other.maxPlayers, maxPlayers) || other.maxPlayers == maxPlayers)&&(identical(other.currentPrizeIndex, currentPrizeIndex) || other.currentPrizeIndex == currentPrizeIndex)&&const DeepCollectionEquality().equals(other.draws, _draws)&&const DeepCollectionEquality().equals(other.winners, _winners)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.startedAt, startedAt) || other.startedAt == startedAt)&&(identical(other.endedAt, endedAt) || other.endedAt == endedAt)&&(identical(other.lastActivityAt, lastActivityAt) || other.lastActivityAt == lastActivityAt)&&(identical(other.raffle, raffle) || other.raffle == raffle)&&const DeepCollectionEquality().equals(other.finalRaffle, _finalRaffle));
 }
 
 
 @override
 int get hashCode {
-    return Object.hashAll([runtimeType,id,roomCode,hostUid,eventName,status,access,template,const DeepCollectionEquality().hash(_prizes),const DeepCollectionEquality().hash(_endOfGamePrizes),prizePolicy,settings,salt,drawCommit,cardsHash,drawSeed,playerCount,maxPlayers,currentPrizeIndex,const DeepCollectionEquality().hash(_draws),const DeepCollectionEquality().hash(_winners),createdAt,startedAt,endedAt,lastActivityAt,raffle]);
+    return Object.hashAll([runtimeType,id,roomCode,hostUid,eventName,status,access,template,const DeepCollectionEquality().hash(_prizes),const DeepCollectionEquality().hash(_endOfGamePrizes),prizePolicy,settings,salt,drawCommit,cardsHash,drawSeed,playerCount,maxPlayers,currentPrizeIndex,const DeepCollectionEquality().hash(_draws),const DeepCollectionEquality().hash(_winners),createdAt,startedAt,endedAt,lastActivityAt,raffle,const DeepCollectionEquality().hash(_finalRaffle)]);
 }
 
 @override
 String toString() {
-    return 'Game(id: $id, roomCode: $roomCode, hostUid: $hostUid, eventName: $eventName, status: $status, access: $access, template: $template, prizes: $prizes, endOfGamePrizes: $endOfGamePrizes, prizePolicy: $prizePolicy, settings: $settings, salt: $salt, drawCommit: $drawCommit, cardsHash: $cardsHash, drawSeed: $drawSeed, playerCount: $playerCount, maxPlayers: $maxPlayers, currentPrizeIndex: $currentPrizeIndex, draws: $draws, winners: $winners, createdAt: $createdAt, startedAt: $startedAt, endedAt: $endedAt, lastActivityAt: $lastActivityAt, raffle: $raffle)';
+    return 'Game(id: $id, roomCode: $roomCode, hostUid: $hostUid, eventName: $eventName, status: $status, access: $access, template: $template, prizes: $prizes, endOfGamePrizes: $endOfGamePrizes, prizePolicy: $prizePolicy, settings: $settings, salt: $salt, drawCommit: $drawCommit, cardsHash: $cardsHash, drawSeed: $drawSeed, playerCount: $playerCount, maxPlayers: $maxPlayers, currentPrizeIndex: $currentPrizeIndex, draws: $draws, winners: $winners, createdAt: $createdAt, startedAt: $startedAt, endedAt: $endedAt, lastActivityAt: $lastActivityAt, raffle: $raffle, finalRaffle: $finalRaffle)';
 }
 
 
@@ -1924,7 +1935,7 @@ abstract mixin class _$GameCopyWith<$Res> implements $GameCopyWith<$Res> {
   factory _$GameCopyWith(_Game value, $Res Function(_Game) _then) = __$GameCopyWithImpl;
 @override @useResult
 $Res call({
- GameId id, RoomCode roomCode, UserId hostUid, String eventName, GameStatus status, AccessPolicy access, CardTemplate template, List<Prize> prizes, List<Prize> endOfGamePrizes, PrizePolicy prizePolicy, GameSettings settings, String salt, String drawCommit, String? cardsHash, String? drawSeed, int playerCount, int maxPlayers, int currentPrizeIndex, List<ItemId> draws, List<Winner> winners, DateTime createdAt, DateTime? startedAt, DateTime? endedAt, DateTime? lastActivityAt, Raffle? raffle
+ GameId id, RoomCode roomCode, UserId hostUid, String eventName, GameStatus status, AccessPolicy access, CardTemplate template, List<Prize> prizes, List<Prize> endOfGamePrizes, PrizePolicy prizePolicy, GameSettings settings, String salt, String drawCommit, String? cardsHash, String? drawSeed, int playerCount, int maxPlayers, int currentPrizeIndex, List<ItemId> draws, List<Winner> winners, DateTime createdAt, DateTime? startedAt, DateTime? endedAt, DateTime? lastActivityAt, Raffle? raffle, List<PrizeId> finalRaffle
 });
 
 
@@ -1941,7 +1952,7 @@ class __$GameCopyWithImpl<$Res>
 
 /// Create a copy of Game
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? roomCode = null,Object? hostUid = null,Object? eventName = null,Object? status = null,Object? access = null,Object? template = null,Object? prizes = null,Object? endOfGamePrizes = null,Object? prizePolicy = null,Object? settings = null,Object? salt = null,Object? drawCommit = null,Object? cardsHash = freezed,Object? drawSeed = freezed,Object? playerCount = null,Object? maxPlayers = null,Object? currentPrizeIndex = null,Object? draws = null,Object? winners = null,Object? createdAt = null,Object? startedAt = freezed,Object? endedAt = freezed,Object? lastActivityAt = freezed,Object? raffle = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? roomCode = null,Object? hostUid = null,Object? eventName = null,Object? status = null,Object? access = null,Object? template = null,Object? prizes = null,Object? endOfGamePrizes = null,Object? prizePolicy = null,Object? settings = null,Object? salt = null,Object? drawCommit = null,Object? cardsHash = freezed,Object? drawSeed = freezed,Object? playerCount = null,Object? maxPlayers = null,Object? currentPrizeIndex = null,Object? draws = null,Object? winners = null,Object? createdAt = null,Object? startedAt = freezed,Object? endedAt = freezed,Object? lastActivityAt = freezed,Object? raffle = freezed,Object? finalRaffle = null,}) {
   return _then(_Game(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as GameId,roomCode: null == roomCode ? _self.roomCode : roomCode // ignore: cast_nullable_to_non_nullable
@@ -1968,7 +1979,8 @@ as DateTime,startedAt: freezed == startedAt ? _self.startedAt : startedAt // ign
 as DateTime?,endedAt: freezed == endedAt ? _self.endedAt : endedAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,lastActivityAt: freezed == lastActivityAt ? _self.lastActivityAt : lastActivityAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,raffle: freezed == raffle ? _self.raffle : raffle // ignore: cast_nullable_to_non_nullable
-as Raffle?,
+as Raffle?,finalRaffle: null == finalRaffle ? _self._finalRaffle : finalRaffle // ignore: cast_nullable_to_non_nullable
+as List<PrizeId>,
   ));
 }
 

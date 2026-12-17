@@ -51,6 +51,10 @@ final class AuditService {
       c.verdict ??
       (_validStatuses.contains(c.status) ? ClaimVerdict.valid : null);
 
+  /// [w] came from the final draw of a prize its winner gave up.
+  static bool _finalDrawWin(Game game, Winner w) =>
+      w.raffled && game.finalRaffle.contains(w.prizeId);
+
   List<AuditCheck> audit({
     required Game game,
     required List<BingoCard> cards,
@@ -210,13 +214,16 @@ final class AuditService {
           game.settings.tieBreak != TieBreakRule.draw || ws.length <= p.winners;
       for (final w in ws) {
         prizeTotal++;
-        final valid = claims.any(
-          (c) =>
-              c.uid == w.uid &&
-              c.drawIndex == w.drawIndex &&
-              (c.prizeId == p.id || c.offerPrizeId == p.id) &&
-              _storedVerdict(c) == ClaimVerdict.valid,
-        );
+        // Final draw: no BINGO, a seeded draw among every player.
+        final valid =
+            _finalDrawWin(game, w) ||
+            claims.any(
+              (c) =>
+                  c.uid == w.uid &&
+                  c.drawIndex == w.drawIndex &&
+                  (c.prizeId == p.id || c.offerPrizeId == p.id) &&
+                  _storedVerdict(c) == ClaimVerdict.valid,
+            );
         if (valid && countOk) prizeGood++;
       }
     }
@@ -230,22 +237,22 @@ final class AuditService {
       ),
     );
 
-    // 7. Prize limit per person.
+    // 7. Prize limit per person. Prizes won in the final draw do not count:
+    // whoever is drawn there keeps them, whatever they already hold.
     final holders = {for (final w in game.winners) w.uid};
     var limitOk = 0;
     for (final uid in holders) {
-      if (_policy.canHold(
-        _policy.heldBy(uid, game.winners),
-        game.prizePolicy,
-      )) {
-        limitOk++;
-      }
+      final kept = [
+        for (final w in game.winners)
+          if (w.uid == uid && !_finalDrawWin(game, w)) w.prizeId,
+      ];
+      if (_policy.canHold(kept, game.prizePolicy)) limitOk++;
     }
     checks.add(
       check(
         'Limite de prêmios por pessoa respeitado',
         'Ninguém ficou com mais prêmios (ou com uma combinação) do que a '
-            'regra da sala permite.',
+            'regra da sala permite (os prêmios do sorteio final não contam).',
         limitOk,
         holders.length,
       ),

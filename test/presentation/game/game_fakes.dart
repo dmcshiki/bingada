@@ -171,6 +171,11 @@ class FakeRepo implements GameRepository {
   }
 
   @override
+  Future<void> setFinalRaffle(GameId id, List<PrizeId> prizes) async {
+    game = game.copyWith(finalRaffle: prizes);
+  }
+
+  @override
   Future<void> chooseClaim(
     GameId id,
     ClaimId claimId,

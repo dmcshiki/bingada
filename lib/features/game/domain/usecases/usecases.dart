@@ -311,7 +311,10 @@ final class ConfirmPrize {
   Future<void> call(Game game, List<Winner> winners) async {
     await _repo.confirmPrize(game.id, winners: winners);
     final updated = await _repo.getGame(game.id) ?? game;
-    if (updated.openPrizes.isEmpty) await _end(updated);
+    // Prizes kept for the final draw are drawn first (by the host panel).
+    if (updated.openPrizes.isEmpty && updated.pendingFinalRaffle.isEmpty) {
+      await _end(updated);
+    }
   }
 }
 
@@ -375,6 +378,8 @@ List<Winner> underdogWinners({
   for (final prize in game.endOfGamePrizes) {
     if (prize.pattern != PatternKind.underdog) continue;
     if (awarded.contains(prize.id)) continue;
+    // Given up by its winner: decided in the final draw instead.
+    if (game.finalRaffle.contains(prize.id)) continue;
     final r = calculator.run(
       cards: cards,
       draws: game.draws,

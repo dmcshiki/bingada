@@ -79,6 +79,12 @@ class _StatefulRepo extends FakeRepo {
   }
 
   @override
+  Future<void> setFinalRaffle(GameId id, List<PrizeId> prizes) async {
+    game = game.copyWith(finalRaffle: prizes);
+    _emitGame();
+  }
+
+  @override
   Future<void> finish(
     GameId id, {
     required GameStatus status,
@@ -88,6 +94,7 @@ class _StatefulRepo extends FakeRepo {
     finishCalls++;
     game = game.copyWith(
       status: status,
+      drawSeed: drawSeed, // as the real repo: no "reveal" call after it
       winners: [...game.winners, ...endOfGameWinners],
     );
     _emitGame();
@@ -97,19 +104,22 @@ class _StatefulRepo extends FakeRepo {
 Game _game(
   List<Winner> winners, {
   int draws = 23,
-  OverLimitRule overLimit = OverLimitRule.raffle,
   TieBreakRule tieBreak = TieBreakRule.draw,
+  List<Prize>? prizes,
+  List<Prize>? endOfGamePrizes,
 }) => runningGame(winners: winners, draws: draws).copyWith(
-  prizes: const [
-    Prize(id: _hor, label: 'H', pattern: PatternKind.horizontal, order: 1),
-    Prize(id: _ver, label: 'V', pattern: PatternKind.vertical, order: 2),
-    Prize(id: _full, label: 'Cheia', pattern: PatternKind.full, order: 3),
-  ],
-  endOfGamePrizes: const [
-    Prize(id: _und, label: 'Azarão', pattern: PatternKind.underdog),
-  ],
+  prizes:
+      prizes ??
+      const [
+        Prize(id: _hor, label: 'H', pattern: PatternKind.horizontal, order: 1),
+        Prize(id: _ver, label: 'V', pattern: PatternKind.vertical, order: 2),
+        Prize(id: _full, label: 'Cheia', pattern: PatternKind.full, order: 3),
+      ],
+  endOfGamePrizes:
+      endOfGamePrizes ??
+      const [Prize(id: _und, label: 'Azarão', pattern: PatternKind.underdog)],
   prizePolicy: const PrizePolicy(),
-  settings: GameSettings(overLimit: overLimit, tieBreak: tieBreak),
+  settings: GameSettings(tieBreak: tieBreak),
 );
 
 Claim _fullClaim(UserId uid) => Claim(
@@ -124,11 +134,18 @@ Future<(HostPanelController, _StatefulRepo)> _setup(
   List<Winner> winners,
   List<UserId> uids, {
   int draws = 23,
-  OverLimitRule overLimit = OverLimitRule.raffle,
   TieBreakRule tieBreak = TieBreakRule.draw,
+  List<Prize>? prizes,
+  List<Prize>? endOfGamePrizes,
 }) async {
   final repo = _StatefulRepo(
-    _game(winners, draws: draws, overLimit: overLimit, tieBreak: tieBreak),
+    _game(
+      winners,
+      draws: draws,
+      tieBreak: tieBreak,
+      prizes: prizes,
+      endOfGamePrizes: endOfGamePrizes,
+    ),
     uids,
   )..claims = [_fullClaim(_a)];
   final secrets = FakeSecrets();
@@ -176,12 +193,14 @@ Map<UserId, List<PrizeId>> _holdings(Game g) {
 }
 
 void _expectInvariant(Game g) {
-  for (final e in _holdings(g).entries) {
-    expect(
-      e.value.length,
-      lessThanOrEqualTo(1),
-      reason: '${e.key.value} holds ${e.value}',
-    );
+  // Prizes won in the final draw do not count toward the limit.
+  for (final uid in {for (final w in g.winners) w.uid}) {
+    final kept = [
+      for (final w in g.winners)
+        if (w.uid == uid && !(w.raffled && g.finalRaffle.contains(w.prizeId)))
+          w.prizeId,
+    ];
+    expect(kept.length, lessThanOrEqualTo(1), reason: '${uid.value}: $kept');
   }
   final ids = [for (final w in g.winners) w.prizeId];
   expect(ids.toSet().length, ids.length, reason: 'duplicated prize: $ids');
@@ -230,9 +249,12 @@ void main() {
   _verifierGaveUp();
   _releasedAfterLastBall();
   _lateSameBallClaim();
+  _morePrizesThanPlayers();
+  _endEarlyDraws();
+  _sameBallTies();
   _reportFixes();
   test(
-    '(a) A keeps Cartela cheia; Vertical raffled; each holds <= 1',
+    '(a) A keeps Cartela cheia: Vertical leaves the game for the final draw',
     () async {
       final (h, repo) = await _setup([_w(_ver, _a)], [_a, _b, _c]);
       expect(await h.confirmSingle(_fullClaim(_a)), isTrue);
@@ -242,63 +264,49 @@ void main() {
       final g = repo.game;
       _expectInvariant(g);
       expect(_holdings(g)[_a], [_full], reason: '$log');
-      expect(g.winnersOf(_ver), hasLength(1), reason: 'Vertical lost: $log');
-      expect(g.winnersOf(_ver).single.raffled, isTrue);
+      expect(g.finalRaffle, [_ver]);
+      expect(g.winnersOf(_ver), isEmpty);
+      // Out of play while Horizontal is still open: no draw yet.
+      expect(g.openPrizes.map((p) => p.id), [_hor]);
+      expect(g.raffle, isNull);
+      expect(g.status, GameStatus.running);
     },
   );
 
-  test('(b) chain A->B->C swaps terminates and keeps the invariant', () async {
-    final (h, repo) = await _setup(
-      [_w(_ver, _a), _w(_und, _b), _w(_hor, _c)],
-      [_a, _b, _c],
-    );
+  test('(b) final draw: among everyone, the one who gave it up included; '
+      'the winner keeps it with no choice', () async {
+    final (h, repo) = await _setup([_w(_ver, _a), _w(_hor, _c)], [_a, _b, _c]);
     await h.confirmSingle(_fullClaim(_a));
-    // A keeps the new prize; any holder winning a raffle swaps.
-    final log = await _drive(h, repo, (c, g) {
-      if (c.uid == _a && c.id == const ClaimId('full-a')) return _ver;
-      final held = _policyHeld(c.uid, g, except: c.offerPrizeId ?? c.prizeId);
-      return held.first;
-    });
+    final log = await _drive(h, repo, (c, g) => _ver);
     final g = repo.game;
     _expectInvariant(g);
-    // Everyone keeps swapping, so a prize may end unassigned once every
-    // other player gave it up: then it is back in play, never lost.
-    for (final p in [_hor, _ver, _full]) {
-      if (g.winnersOf(p).isEmpty) {
-        expect(g.openPrizes.map((o) => o.id), contains(p), reason: "$log");
-      }
-    }
-    expect(g.winners.length, greaterThanOrEqualTo(3), reason: "$log");
+    expect(
+      log.where((l) => l.startsWith('raffle')).single,
+      startsWith('raffle p2 among [a, b, c]'),
+      reason: '$log',
+    );
+    expect(log.where((l) => l.contains('releases')), ['a releases p2']);
+    expect(g.winnersOf(_ver).single.raffled, isTrue);
+    expect(g.status, GameStatus.finished, reason: '$log');
+    expect(repo.finishCalls, 1);
   });
 
   test(
-    '(c) only holders left and all keep: released prize does not hang',
+    '(c) every prize given up goes to the final list, drawn one by one',
     () async {
-      final (h, repo) = await _setup(
-        [_w(_ver, _a), _w(_und, _b), _w(_hor, _c)],
-        [_a, _b, _c],
-      );
+      final (h, repo) = await _setup(const [], [_a, _b, _c]);
+      // H and V were given up earlier; Cheia is the last prize in play.
+      repo.game = repo.game.copyWith(finalRaffle: const [_hor, _ver]);
       await h.confirmSingle(_fullClaim(_a));
-      final log = await _drive(h, repo, (c, g) => c.offerPrizeId ?? c.prizeId);
+      final log = await _drive(h, repo, (c, g) => fail('nobody chooses: $c'));
       final g = repo.game;
-      _expectInvariant(g);
-      // Rule: the raffle pool includes holders, so Vertical must have been
-      // raffled among B and C at least once.
-      expect(
-        log.any((l) => l.startsWith('raffle p3')),
-        isTrue,
-        reason:
-            'no raffle for released Cartela cheia; log=$log '
-            'status=${g.status} open=${g.openPrizes.map((p) => p.id.value)}',
-      );
-      // Either assigned, or explicitly unassigned while the game can still end.
-      if (g.winnersOf(_full).isEmpty) {
-        expect(
-          h.endBlockedReason == null || h.isFinished,
-          isTrue,
-          reason: 'game stuck: $log',
-        );
-      }
+      final draws = log.where((l) => l.startsWith('raffle')).toList();
+      expect(draws, hasLength(2), reason: '$log');
+      expect(draws[0], startsWith('raffle p1 among [a, b, c]'));
+      expect(draws[1], startsWith('raffle p2 among [a, b, c]'));
+      expect(g.winnersOf(_hor), hasLength(1));
+      expect(g.winnersOf(_ver), hasLength(1));
+      expect(repo.finishCalls, 1);
     },
   );
 
@@ -369,25 +377,22 @@ void _verifierGaveUp() {
 
 void _holderWinsRaffle() {
   test(
-    '(g) raffle winner holding a prize chooses; dead prize ends the game',
+    '(g) drawn in the final draw while holding a prize: keeps both',
     () async {
+      // Both players already hold a prize: whoever is drawn holds two.
       final (h, repo) = await _setup([_w(_hor, _b), _w(_ver, _a)], [_a, _b]);
       await h.confirmSingle(_fullClaim(_a));
       final log = await _drive(h, repo, (c, g) {
-        final offer = c.offerPrizeId ?? c.prizeId;
         if (c.id == const ClaimId('full-a')) return _ver; // A keeps Cheia
-        if (c.uid == _b) return _hor; // B swaps H for V
-        return offer; // A keeps Cheia over H
+        fail('the final draw winner is not asked: $c');
       });
       final g = repo.game;
-      _expectInvariant(g);
-      // B won V in a raffle while holding H: asked, swapped.
-      expect(log, contains('b releases p1'), reason: '$log');
-      expect(_holdings(g)[_b], [_ver], reason: '$log');
-      expect(g.winnersOf(_ver).single.raffled, isTrue);
-      expect(_holdings(g)[_a], [_full], reason: '$log');
-      // Both gave H up: nobody can win it, so the game ends by itself.
-      expect(g.winnersOf(_hor), isEmpty);
+      final winner = g.winnersOf(_ver).single.uid;
+      expect(_holdings(g)[winner], hasLength(2), reason: '$log');
+      expect(
+        repo.claims.where((c) => c.status == ClaimStatus.awaitingChoice),
+        isEmpty,
+      );
       expect(repo.finishCalls, 1, reason: '$log');
     },
   );
@@ -395,24 +400,22 @@ void _holderWinsRaffle() {
 
 void _releasedAfterLastBall() {
   test(
-    '(h) back-to-game prize released after the last ball is raffled',
+    '(h) given up after the last ball: final draw, then the game ends',
     () async {
-      // ASHL: all 75 balls out, A wins Cheia holding Vertical and keeps Cheia.
       final (h, repo) = await _setup(
         [_w(_ver, _a), _w(_hor, _b)],
         [_a, _b, _c],
         draws: 75,
-        overLimit: OverLimitRule.backToGame,
       );
       await h.confirmSingle(_fullClaim(_a));
-      final log = await _drive(h, repo, (c, g) {
-        if (c.uid == _a) return _ver;
-        return c.offerPrizeId ?? c.prizeId; // B keeps H
-      });
-      final g = repo.game;
-      _expectInvariant(g);
-      expect(log.any((l) => l.startsWith('raffle p2')), isTrue, reason: '$log');
-      expect(g.winnersOf(_ver).single.uid, _c, reason: '$log');
+      final log = await _drive(h, repo, (c, g) => _ver);
+      _expectInvariant(repo.game);
+      expect(
+        log.any((l) => l.startsWith('raffle p2 among [a, b, c]')),
+        isTrue,
+        reason: '$log',
+      );
+      expect(repo.game.winnersOf(_ver), hasLength(1));
       expect(repo.finishCalls, 1, reason: 'game stuck: $log');
     },
   );
@@ -588,5 +591,264 @@ void _reportFixes() {
     // Keeps what they had; the game is no longer held.
     expect(_holdings(repo.game)[_a], [_ver]);
     expect(repo.claims.single.status, ClaimStatus.declined);
+  });
+}
+
+void _morePrizesThanPlayers() {
+  test('(j) 4 players, 5 prizes: the 5th is chosen away, then drawn among '
+      'all 4 and the game ends', () async {
+    const d = UserId('d');
+    const diag = PrizeId('p4');
+    const corners = PrizeId('p5');
+    final (h, repo) = await _setup(
+      [_w(_hor, _a), _w(_ver, _b), _w(diag, _c), _w(corners, d)],
+      [_a, _b, _c, d],
+      prizes: const [
+        Prize(id: _hor, label: 'H', pattern: PatternKind.horizontal, order: 1),
+        Prize(id: _ver, label: 'V', pattern: PatternKind.vertical, order: 2),
+        Prize(id: diag, label: 'D', pattern: PatternKind.diagonal, order: 3),
+        Prize(id: corners, label: 'C', pattern: PatternKind.corners, order: 4),
+        Prize(id: _full, label: 'Cheia', pattern: PatternKind.full, order: 5),
+      ],
+      endOfGamePrizes: const [],
+    );
+    expect(await h.confirmSingle(_fullClaim(_a)), isTrue);
+    final log = await _drive(h, repo, (c, g) => _full); // A keeps H
+    final g = repo.game;
+    expect(log.first, 'a releases p3');
+    expect(
+      log.where((l) => l.startsWith('raffle')).single,
+      startsWith('raffle p3 among [a, b, c, d]'),
+    );
+    expect(g.winners, hasLength(5));
+    expect(g.winnersOf(_full).single.raffled, isTrue);
+    expect(repo.finishCalls, 1, reason: '$log');
+  });
+}
+
+void _endEarlyDraws() {
+  test(
+    '(l) host ends early: the final draw still runs, then abandoned',
+    () async {
+      final (h, repo) = await _setup([_w(_ver, _a)], [_a, _b, _c]);
+      await h.confirmSingle(_fullClaim(_a));
+      await _drive(h, repo, (c, g) => _ver); // V goes to the final list
+      expect(repo.game.openPrizes.map((p) => p.id), [_hor]);
+
+      expect(await h.endEarly(), isTrue);
+      await pumpEventQueue(times: 50);
+      final r = repo.game.raffle!;
+      expect(r.kind, RaffleKind.finalDraw);
+      expect(r.prizeId, _ver);
+      expect(r.candidates, [_a, _b, _c]);
+      expect(repo.finishCalls, 0, reason: 'draw first');
+
+      expect(await h.runRaffle(), isTrue);
+      await pumpEventQueue(times: 50);
+      expect(repo.game.winnersOf(_ver), hasLength(1));
+      expect(repo.finishCalls, 1);
+      expect(repo.game.status, GameStatus.abandoned);
+    },
+  );
+
+  test('(m) host ends early with an empty list: ends at once', () async {
+    final (h, repo) = await _setup(const [], [_a, _b]);
+    repo.emitClaims(const []); // no BINGO waiting
+    await pumpEventQueue(times: 50);
+    expect(await h.endEarly(), isTrue);
+    await pumpEventQueue(times: 50);
+    expect(repo.game.raffle, isNull);
+    expect(repo.game.status, GameStatus.abandoned);
+  });
+}
+
+/// Same-ball ties on Cartela cheia (Daniel's rules, 2026-12-17). Diagonal
+/// stays open so the final draw does not start and the list can be checked.
+void _sameBallTies() {
+  const diag = PrizeId('p4');
+  const prizes = [
+    Prize(id: _hor, label: 'H', pattern: PatternKind.horizontal, order: 1),
+    Prize(id: _ver, label: 'V', pattern: PatternKind.vertical, order: 2),
+    Prize(id: diag, label: 'D', pattern: PatternKind.diagonal, order: 3),
+    Prize(id: _full, label: 'Cheia', pattern: PatternKind.full, order: 4),
+  ];
+
+  Claim cheia(UserId u) => Claim(
+    id: ClaimId('cheia-${u.value}'),
+    uid: u,
+    prizeId: _full,
+    drawIndex: 23,
+    createdAt: DateTime.utc(2026),
+  );
+
+  /// Runs the tie: those in [joins] are at the limit and answer join (true)
+  /// or skip (false); then the host draws (or awards the only one left).
+  Future<(_StatefulRepo, UserId?, List<String>)> tie(
+    List<Winner> holding,
+    List<UserId> bingo,
+    Map<UserId, bool> joins, {
+    int seed = 0,
+  }) async {
+    final (h, repo) = await _setup(
+      holding,
+      bingo,
+      prizes: prizes,
+      endOfGamePrizes: const [],
+    );
+    // The tie draw is seeded by the cards hash: change it to change who wins.
+    repo.game = repo.game.copyWith(cardsHash: 'cc$seed');
+    repo._emitGame();
+    await pumpEventQueue(times: 50);
+    final claims = [for (final u in bingo) cheia(u)];
+    for (final c in claims) {
+      h.results[c.id] = const ClaimResult(verdict: ClaimVerdict.valid);
+    }
+    repo.emitClaims(claims);
+    await pumpEventQueue(times: 50);
+    expect(await h.askTieOptIns(claims), isTrue);
+    await pumpEventQueue(times: 50);
+    for (final MapEntry(key: uid, value: join) in joins.entries) {
+      final c = repo.claims.firstWhere((x) => x.uid == uid);
+      expect(c.status, ClaimStatus.awaitingChoice, reason: '$uid is asked');
+      await repo.chooseClaim(
+        repo.game.id,
+        c.id,
+        join ? ClaimChoice.join : ClaimChoice.skip,
+      );
+      await pumpEventQueue(times: 50);
+    }
+    final live = h.tieState([
+      for (final c in repo.claims)
+        if (c.prizeId == _full) c,
+    ]).contenders;
+    UserId? winner;
+    if (live.isEmpty) {
+      await h.releaseSkippedTie(_full);
+    } else if (live.length == 1) {
+      winner = live.single.uid;
+      await h.awardSoleTied(live.single);
+    } else {
+      winner = await h.drawTie(live);
+      await h.confirmTie(live, winner!);
+    }
+    final log = await _drive(
+      h,
+      repo,
+      (c, g) => fail('nobody is asked to choose here: $c'),
+    );
+    return (repo, winner, log);
+  }
+
+  /// Runs [body] with several seeds until the draw went both ways: the
+  /// holder [_a] winning and someone else winning.
+  Future<void> bothWays(Future<UserId?> Function(int seed) body) async {
+    final seen = <bool>{};
+    for (var i = 0; i < 30 && seen.length < 2; i++) {
+      seen.add(await body(i) == _a);
+    }
+    expect(seen, {true, false}, reason: 'draw never went both ways');
+  }
+
+  Set<PrizeId> held(_StatefulRepo r, UserId u) => {
+    for (final w in r.game.winners)
+      if (w.uid == u) w.prizeId,
+  };
+
+  test('tie 1: nobody holds a prize, drawn among them', () async {
+    final (repo, w, _) = await tie(const [], [_a, _b], const {});
+    final other = w == _a ? _b : _a;
+    expect(held(repo, w!), {_full});
+    expect(held(repo, other), isEmpty);
+    expect(repo.game.finalRaffle, isEmpty);
+  });
+
+  test('tie 2: the holder joins; winning swaps, the old prize goes to the '
+      'other', () async {
+    await bothWays((seed) async {
+      final (repo, w, log) = await tie([_w(_ver, _a)], [_a, _b], {
+        _a: true,
+      }, seed: seed);
+      if (w == _a) {
+        expect(held(repo, _a), {_full}, reason: '$log');
+        expect(held(repo, _b), {_ver}, reason: '$log');
+      } else {
+        expect(held(repo, _b), {_full});
+        expect(held(repo, _a), {_ver});
+      }
+      expect(repo.game.finalRaffle, isEmpty);
+      return w;
+    });
+  });
+
+  test(
+    'tie 3: the holder skips; keeps theirs, the only other takes it',
+    () async {
+      final (repo, w, _) = await tie([_w(_ver, _a)], [_a, _b], {_a: false});
+      expect(w, _b);
+      expect(held(repo, _a), {_ver});
+      expect(held(repo, _b), {_full});
+    },
+  );
+
+  test('tie 4: the holder joins with 2 others; if the holder wins, the old '
+      'prize is drawn between the other 2', () async {
+    await bothWays((seed) async {
+      final (repo, w, log) = await tie([_w(_ver, _a)], [_a, _b, _c], {
+        _a: true,
+      }, seed: seed);
+      if (w == _a) {
+        expect(held(repo, _a), {_full}, reason: '$log');
+        expect(
+          log.where((l) => l.startsWith('raffle')).single,
+          startsWith('raffle p2 among [b, c]'),
+        );
+        expect(repo.game.winnersOf(_ver).single.uid, isIn([_b, _c]));
+      } else {
+        expect(held(repo, w!), {_full});
+        expect(held(repo, _a), {_ver});
+        expect(log.where((l) => l.startsWith('raffle')), isEmpty);
+      }
+      expect(repo.game.finalRaffle, isEmpty);
+      return w;
+    });
+  });
+
+  test('tie 5: everyone holds, only one swaps; the old prize goes to the '
+      'final draw', () async {
+    final (repo, w, _) = await tie([_w(_ver, _a), _w(_hor, _b)], [_a, _b], {
+      _a: true,
+      _b: false,
+    });
+    expect(w, _a);
+    expect(held(repo, _a), {_full});
+    expect(held(repo, _b), {_hor});
+    expect(repo.game.finalRaffle, [_ver]);
+  });
+
+  test('tie 6: everyone holds, both swap; the winner swaps, the old prize '
+      'goes to the final draw, the other is unchanged', () async {
+    await bothWays((seed) async {
+      final (repo, w, _) = await tie([_w(_ver, _a), _w(_hor, _b)], [_a, _b], {
+        _a: true,
+        _b: true,
+      }, seed: seed);
+      final other = w == _a ? _b : _a;
+      expect(held(repo, w!), {_full});
+      expect(held(repo, other), {w == _a ? _hor : _ver});
+      expect(repo.game.finalRaffle, [w == _a ? _ver : _hor]);
+      return w;
+    });
+  });
+
+  test('tie 7: everyone holds, nobody swaps; the new prize goes to the '
+      'final draw', () async {
+    final (repo, w, _) = await tie([_w(_ver, _a), _w(_hor, _b)], [_a, _b], {
+      _a: false,
+      _b: false,
+    });
+    expect(w, isNull);
+    expect(held(repo, _a), {_ver});
+    expect(held(repo, _b), {_hor});
+    expect(repo.game.finalRaffle, [_full]);
   });
 }

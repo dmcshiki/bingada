@@ -93,6 +93,9 @@ abstract interface class GameRepository {
   /// The next ball clears it too.
   Future<void> setRaffle(GameId id, Raffle? raffle);
 
+  /// Host only: prizes kept for the final draw (see [Game.finalRaffle]).
+  Future<void> setFinalRaffle(GameId id, List<PrizeId> prizes);
+
   /// Player: answers an `awaitingChoice` claim of their own. [choice] is the
   /// legacy keep/swap; [releasePrizeId] names the prize given up.
   Future<void> chooseClaim(

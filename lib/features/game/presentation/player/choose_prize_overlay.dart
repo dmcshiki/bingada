@@ -81,12 +81,9 @@ class ChoosePrizeOverlay extends StatelessWidget {
           c,
     ];
     final fate = switch (others.length) {
-      0 when game.settings.overLimit == OverLimitRule.raffle =>
-        'O prêmio que você não escolher será sorteado entre os outros '
-            'jogadores (quem já tem prêmio também pode trocar).',
       0 =>
-        'O prêmio que você não escolher volta para o jogo (o azarão é '
-            'sorteado entre quem ainda pode ganhar).',
+        'O prêmio que você não escolher sai do jogo e vai para o sorteio '
+            'final, entre todos os jogadores (você também).',
       1 =>
         'O prêmio de que você abrir mão vai para '
             '${playerName(players, others.single.uid)}, que empatou com você.',

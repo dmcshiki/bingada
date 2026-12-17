@@ -364,6 +364,13 @@ final class LocalGameRepository implements GameRepository {
   }
 
   @override
+  Future<void> setFinalRaffle(GameId id, List<PrizeId> prizes) async {
+    final game = _requireGame(id);
+    _requireHost(game);
+    _writeGame(game.copyWith(finalRaffle: prizes));
+  }
+
+  @override
   Future<void> chooseClaim(
     GameId id,
     ClaimId claimId,

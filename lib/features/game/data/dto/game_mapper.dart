@@ -222,7 +222,6 @@ final class GameMapper {
     'tieBreak': s.tieBreak.name,
     'underdogTieBreak': s.underdogTie.name,
     'claimPenalty': penaltyToMap(s.claimPenalty),
-    'overLimit': s.overLimit.name,
   };
 
   GameSettings settingsFromMap(Json m) => GameSettings(
@@ -233,11 +232,6 @@ final class GameMapper {
         ? null
         : _enum(TieBreakRule.values, m['underdogTieBreak'], TieBreakRule.draw),
     claimPenalty: penaltyFromMap(m['claimPenalty']),
-    overLimit: _enum(
-      OverLimitRule.values,
-      m['overLimit'],
-      OverLimitRule.backToGame,
-    ),
   );
 
   Json raffleToMap(Raffle r) => {
@@ -311,6 +305,7 @@ final class GameMapper {
         ? null
         : dates.encode(g.lastActivityAt!),
     'raffle': g.raffle == null ? null : raffleToMap(g.raffle!),
+    'finalRaffle': [for (final p in g.finalRaffle) p.value],
   };
 
   Game gameFromMap(String id, Json m) => Game(
@@ -341,6 +336,7 @@ final class GameMapper {
     endedAt: _date(m['endedAt']),
     lastActivityAt: _date(m['lastActivityAt']),
     raffle: m['raffle'] == null ? null : raffleFromMap(_map(m['raffle'])),
+    finalRaffle: _list(m['finalRaffle'], (e) => PrizeId(e! as String)),
   );
 
   // ----------------------------------------------------------- player/card

@@ -351,6 +351,14 @@ final class FirebaseGameRepository implements GameRepository {
   );
 
   @override
+  Future<void> setFinalRaffle(GameId id, List<PrizeId> prizes) => _guard(
+    () => _game(id).update({
+      'finalRaffle': [for (final p in prizes) p.value],
+      'lastActivityAt': FieldValue.serverTimestamp(),
+    }),
+  );
+
+  @override
   Future<void> chooseClaim(
     GameId id,
     ClaimId claimId,
